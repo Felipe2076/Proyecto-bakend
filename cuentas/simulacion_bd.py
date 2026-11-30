@@ -408,7 +408,7 @@ def _limpiar_textos(apps, using, mapa):
         actividad.servicio = _limpiar_texto(actividad.servicio, mapa)
         actividad.save()
 
-    for compromiso in Compromiso.objects.using(using).all():
+    for compromiso in Compromiso.todos.using(using).all():
         compromiso.descripcion = _limpiar_texto(compromiso.descripcion, mapa)
         compromiso.save()
 

@@ -103,6 +103,8 @@ def puede_ver_foto(perfil, usuario):
         return False
     if perfil.pk == usuario.pk or perfil.rol.codigo == "superusuario":
         return True
+    if usuario.rol_id and usuario.rol.codigo == "superusuario":
+        return False  # las listas también lo ocultan a su delegación
     return bool(perfil.delegacion_id) and perfil.delegacion_id == usuario.delegacion_id
 
 

@@ -432,7 +432,7 @@ class Command(BaseCommand):
             if funcionario is None:
                 self.stdout.write(self.style.WARNING(f"  compromiso {c.get('id_compromiso')} sin funcionario, omitido"))
                 continue
-            Compromiso.objects.update_or_create(
+            Compromiso.todos.update_or_create(
                 codigo=c["id_compromiso"],
                 defaults={
                     "descripcion": c.get("descripcion", ""),

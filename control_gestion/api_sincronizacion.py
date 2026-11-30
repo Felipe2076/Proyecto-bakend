@@ -332,6 +332,8 @@ def sincronizar(request):
     orgs, siguiente = ([], None)
     if puede_orgs:
         orgs, siguiente = _pagina_organizaciones(request, _cambiados(organizaciones_visibles(perfil), desde))
+    # La app no sigue «siguiente»: su próximo «desde» debe partir en la última organización enviada.
+    corte_orgs = orgs[-1].actualizado if siguiente else None
     bajas = RegistroBaja.objects.all()
     if desde:
         bajas = bajas.filter(fecha__gte=desde)
@@ -339,7 +341,7 @@ def sincronizar(request):
     usuarios_tramo, corte_usuarios = _tramo(_cambiados(usuarios_visibles(perfil), desde), 'actualizado', LIMITE_USUARIOS)
     bajas, corte_bajas = _tramo(bajas, 'fecha', LIMITE_BAJAS)
     return respuesta({
-        'servidor_ahora': _iso(_marca(ahora, corte_usuarios, corte_bajas)),
+        'servidor_ahora': _iso(_marca(ahora, corte_usuarios, corte_bajas, corte_orgs)),
         'desde': _iso(desde),
         'perfil': usuario_json(perfil),
         'usuarios': [usuario_json(u) for u in usuarios_tramo],

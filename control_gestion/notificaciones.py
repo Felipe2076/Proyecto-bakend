@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.shortcuts import redirect, render
 
-from config.context_processors import _notificaciones_base
+from config.context_processors import _enlace_seguro, _notificaciones_base
 from cuentas.auth import requerir_modulo
 
 
@@ -31,6 +31,7 @@ def notificaciones_view(request):
     for item in _notificaciones_base(perfil):
         copia = dict(item)
         copia["leida"] = copia.get("id") in leidas
+        copia["enlace"] = _enlace_seguro(copia.get("enlace"))  # nunca javascript: ni sitios externos
         items.append(copia)
     contexto = {
         "notificaciones": items,

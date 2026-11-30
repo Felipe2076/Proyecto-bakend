@@ -194,6 +194,14 @@ class Mantenedor:
                     campo.queryset=campo.queryset.filter(pk=perfil.pk)
                 else:
                     campo.queryset=campo.queryset.filter(delegacion_id=perfil.delegacion_id)
+        if isinstance(form.instance, Usuario) and form.instance.pk:
+            from cuentas.simulacion import CODIGO_ADMIN_GLOBAL
+            if perfil.rol.codigo != 'superusuario' and 'correo' in form.fields:
+                # El código de recuperación llega a este correo: cambiarlo permitiría tomar la cuenta ajena.
+                form.fields['correo'].disabled = True
+                form.fields['correo'].help_text = 'Solo un superusuario puede cambiar el correo de una cuenta.'
+            if 'estado' in form.fields and (form.instance.pk == perfil.pk or form.instance.codigo == CODIGO_ADMIN_GLOBAL):
+                form.fields['estado'].disabled = True  # igual que el botón activar/desactivar
         if isinstance(form, OrganizacionForm):
             if perfil.rol.codigo != 'superusuario':
                 # Sin delegación la ficha quedaría fuera del ámbito de quien la edita.
@@ -384,6 +392,10 @@ class Mantenedor:
         obj = get_object_or_404(self._qs(request), pk=pk)
         if self.modelo is Usuario and obj.user_id == request.user.pk:
             messages.error(request, "No puede eliminar su propia cuenta.")
+            return redirect(self.nombre)
+        from cuentas.simulacion import CODIGO_ADMIN_GLOBAL
+        if self.modelo is Usuario and obj.codigo == CODIGO_ADMIN_GLOBAL:
+            messages.error(request, "Esta cuenta está protegida y no puede eliminarse.")
             return redirect(self.nombre)
         if request.method == "POST":
             try:

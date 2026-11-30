@@ -226,6 +226,10 @@ def nuevo_requerimiento_view(request):
     propia = (perfil.delegacion.nombre if perfil is not None and perfil.delegacion_id
               and perfil.rol.codigo != "superusuario" else None)
 
+    if perfil is not None and perfil.rol.codigo != "superusuario" and not perfil.delegacion_id:
+        messages.error(request, "Su perfil no tiene delegación asignada: pida que se la asignen para registrar tickets.")
+        return redirect("inicio")
+
     def contexto_formulario(valores, errores):
         return {
             "delegaciones": [propia] if propia else nombres_delegaciones(),
