@@ -1,14 +1,98 @@
-/* Botones */
-.btn { border-radius: 999px; }
-.btn-primary-custom {
-    background: var(--ls-rojo) !important;
-    color: #fff !important;
-    border-radius: 999px !important;
-    box-shadow: var(--ls-sombra-roja) !important;
+/* Botones del sistema interno (nov-2026): esquinas de 10 px, borde de 1 px, sombra corta.
+   El rojo lleno queda solo para la acción principal; peligro usa otro tono y contorno.
+   Se redefinen las variables de Bootstrap para que todas las plantillas cambien sin tocar su HTML. */
+.btn {
+    --bs-btn-font-weight: 600;
+    --bs-btn-font-size: .9rem;
+    --bs-btn-padding-y: .55rem;
+    --bs-btn-padding-x: 1rem;
+    --bs-btn-border-radius: 10px;
+    --bs-btn-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(184, 0, 3, .45);
+    --bs-btn-disabled-opacity: 1;
+    border-radius: var(--bs-btn-border-radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    line-height: 1.2;
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
 }
-.btn-primary-custom:hover, .btn-primary-custom:focus { background: var(--ls-rojo-700) !important; }
-.btn-outline-primary { color: var(--ls-rojo); border-color: var(--ls-rojo); }
-.btn-outline-primary:hover { background: var(--ls-rojo); border-color: var(--ls-rojo); color: #fff; }
+.btn-sm { --bs-btn-font-size: .82rem; --bs-btn-padding-y: .38rem; --bs-btn-padding-x: .7rem; --bs-btn-border-radius: 8px; gap: .35rem; }
+.btn-lg { --bs-btn-font-size: 1rem; --bs-btn-padding-y: .75rem; --bs-btn-padding-x: 1.35rem; --bs-btn-border-radius: 12px; }
+.btn:disabled, .btn.disabled { background-color: #eef0f3 !important; color: #6b737d !important; border-color: #e3e6eb !important; box-shadow: none !important; }
+
+/* Primario: la acción principal de la pantalla */
+.btn-primary-custom, .btn-primary {
+    --bs-btn-color: #fff; --bs-btn-bg: var(--ls-rojo); --bs-btn-border-color: #9a0003;
+    --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #a30003; --bs-btn-hover-border-color: #8a0002;
+    --bs-btn-active-color: #fff; --bs-btn-active-bg: #8a0002; --bs-btn-active-border-color: #700002;
+}
+.btn-primary-custom {
+    background-color: var(--ls-rojo) !important;
+    color: #fff !important;
+    border: 1px solid #9a0003 !important;
+    border-radius: var(--bs-btn-border-radius) !important;
+    padding: var(--bs-btn-padding-y) var(--bs-btn-padding-x);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(92, 0, 2, .30) !important;
+    transform: none !important;
+}
+.btn-primary-custom:hover { background-color: #a30003 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 10px -2px rgba(92, 0, 2, .35) !important; }
+.btn-primary-custom:active { background-color: #8a0002 !important; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .25) !important; }
+.btn-primary-custom:focus-visible { box-shadow: var(--bs-btn-focus-box-shadow) !important; }
+
+/* Secundario: filtrar, exportar, cancelar */
+.btn-outline-secondary {
+    --bs-btn-color: #17202a; --bs-btn-bg: #fff; --bs-btn-border-color: #cdd3db;
+    --bs-btn-hover-color: #17202a; --bs-btn-hover-bg: #f5f6f8; --bs-btn-hover-border-color: #b9c1cb;
+    --bs-btn-active-color: #17202a; --bs-btn-active-bg: #eef0f3; --bs-btn-active-border-color: #b9c1cb;
+    box-shadow: 0 1px 2px rgba(23, 32, 42, .06);
+}
+
+/* Tonal: evidencias, ver ficha, acciones de apoyo */
+.btn-outline-primary {
+    --bs-btn-color: #920000; --bs-btn-bg: var(--ls-rojo-50); --bs-btn-border-color: #f6d3d4;
+    --bs-btn-hover-color: #7a0002; --bs-btn-hover-bg: var(--ls-rojo-100); --bs-btn-hover-border-color: #f0bcbe;
+    --bs-btn-active-color: #7a0002; --bs-btn-active-bg: #f6d3d4; --bs-btn-active-border-color: #e8a9ab;
+    border-radius: var(--bs-btn-border-radius);
+}
+
+/* Peligro: eliminar, dar de baja (siempre con confirmación) */
+.btn-outline-danger {
+    --bs-btn-color: #a4161a; --bs-btn-bg: #fff; --bs-btn-border-color: #e9b8b9;
+    --bs-btn-hover-color: #8c1014; --bs-btn-hover-bg: var(--ls-rojo-50); --bs-btn-hover-border-color: #d98c8e;
+    --bs-btn-active-color: #fff; --bs-btn-active-bg: #a4161a; --bs-btn-active-border-color: #861014;
+    --bs-btn-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(164, 22, 26, .45);
+}
+.btn-danger {
+    --bs-btn-bg: #a4161a; --bs-btn-border-color: #861014;
+    --bs-btn-hover-bg: #8c1014; --bs-btn-hover-border-color: #700c10;
+    --bs-btn-active-bg: #700c10; --bs-btn-active-border-color: #5c0a0d;
+    --bs-btn-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(164, 22, 26, .45);
+}
+
+/* Confirmar: aprobar, marcar realizado, exportar a Excel */
+.btn-success {
+    --bs-btn-bg: #1e7a45; --bs-btn-border-color: #186638;
+    --bs-btn-hover-bg: #19693b; --bs-btn-hover-border-color: #135530;
+    --bs-btn-active-bg: #155a32; --bs-btn-active-border-color: #0f4526;
+    --bs-btn-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(30, 122, 69, .45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(10, 50, 25, .30);
+}
+.btn-outline-success {
+    --bs-btn-color: #1e6b3b; --bs-btn-bg: #fff; --bs-btn-border-color: #b7d9c2;
+    --bs-btn-hover-color: #155a32; --bs-btn-hover-bg: #e4f1e6; --bs-btn-hover-border-color: #8fc4a1;
+    --bs-btn-active-color: #fff; --bs-btn-active-bg: #1e7a45; --bs-btn-active-border-color: #186638;
+}
+.btn-warning { --bs-btn-color: #3b2a00; --bs-btn-hover-color: #3b2a00; --bs-btn-active-color: #3b2a00; }
+
+/* Fantasma para enlaces con forma de botón dentro de tablas */
+.btn-link { --bs-btn-color: #3d4652; --bs-btn-hover-color: #17202a; text-decoration: none; }
+.btn-link:hover { background: #eef0f3; }
+
+/* Nombre del vecino que abre su ficha corta al pasar el puntero */
+.vecino-ficha { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+    text-decoration: underline dotted #b9c1cb; text-underline-offset: 3px; cursor: pointer; }
+.vecino-ficha:hover, .vecino-ficha:focus-visible { color: var(--ls-rojo-700); text-decoration-color: currentColor; }
 
 .v3-btn {
     display: inline-flex;
@@ -39,3 +123,34 @@
 .v3-btn--sm { padding: 0.5rem 1.05rem; font-size: 0.92rem; }
 .v3-btn--suave { background: var(--ls-rojo-50); color: var(--ls-rojo) !important; }
 .v3-btn--suave:hover { background: var(--ls-rojo-100); }
+
+/* style.css pinta el hover de los contornos con color fijo: aquí se respeta la variante */
+.btn-outline-primary:hover, .btn-outline-primary:focus-visible { background-color: var(--bs-btn-hover-bg); border-color: var(--bs-btn-hover-border-color); color: var(--bs-btn-hover-color); }
+
+/* Tabla de compromisos con menos botones: código = Ver, estado clicable, menú «⋯» */
+.codigo-enlace { text-decoration: none; }
+.codigo-enlace code { color: var(--ls-rojo-700); border-bottom: 1px dashed currentColor; }
+.codigo-enlace:hover code, .codigo-enlace:focus-visible code { border-bottom-style: solid; }
+.btn-acciones { --bs-btn-padding-x: 0; width: 34px; height: 34px; color: #3d4652; background: transparent; border: 1px solid transparent; }
+.btn-acciones:hover, .btn-acciones[aria-expanded="true"] { background: #eef0f3; border-color: #e3e6eb; color: #17202a; }
+.menu-acciones { --bs-dropdown-border-radius: 12px; --bs-dropdown-item-padding-y: .45rem; --bs-dropdown-font-size: .88rem;
+    --bs-dropdown-link-active-bg: var(--ls-rojo-50); --bs-dropdown-link-active-color: var(--ls-rojo-700);
+    border-color: #e3e6eb; box-shadow: 0 18px 36px -14px rgba(23, 32, 42, .28), 0 3px 8px rgba(23, 32, 42, .06); padding: .35rem; min-width: 12rem; }
+.menu-acciones .dropdown-item { display: flex; align-items: center; gap: .55rem; border-radius: 8px; font-weight: 500; }
+.menu-acciones .dropdown-item.text-danger:hover { background: var(--ls-rojo-50); }
+.estado-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 999px; border: 1px solid transparent;
+    font-size: .78rem; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; background: #eef0f3; color: #3d4652; }
+.estado-pill i { font-size: .65rem; opacity: .7; }
+.estado-pill:hover, .estado-pill[aria-expanded="true"] { border-color: currentColor; }
+.estado-pill:focus-visible { outline: 0; box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(184, 0, 3, .45); }
+.estado-pill--ingresado { background: #e7eef8; color: #24527a; }
+.estado-pill--en-proceso { background: #fff4e0; color: #8a5300; }
+.estado-pill--realizado { background: #e4f1e6; color: #1e6b3b; }
+.estado-punto { width: .55rem; height: .55rem; border-radius: 50%; background: #8a929c; flex: none; }
+.estado-punto--ingresado { background: #3b78b5; } .estado-punto--en-proceso { background: #c77700; } .estado-punto--realizado { background: #1e8449; }
+
+/* En tablas los botones no se parten en dos líneas («Ver ficha», «Evidencias») */
+.table td .btn { white-space: nowrap; }
+
+/* Acciones de cada tarjeta del tubo en una sola fila */
+.tarjeta-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .35rem; }

@@ -40,7 +40,7 @@
                 <small class="text-muted">· {{ e.fecha|fecha_breve }}{% if e.subido_por %} · {{ e.subido_por.get_full_name|default:e.subido_por.username }}{% endif %}</small></li>
             {% endfor %}
         </ul>
-        {% else %}<p class="small text-muted mb-0">Sin evidencias. Súbalas con el botón «Evidencias» (foto o PDF) o desde la app SIGED Móvil.</p>{% endif %}
+        {% else %}<p class="small text-muted mb-0">Sin evidencias. Súbalas con el botón «Evidencias» (foto, PDF o Excel) o desde la app SIGED Móvil.</p>{% endif %}
     </article>
 </div>
 {% endblock %}

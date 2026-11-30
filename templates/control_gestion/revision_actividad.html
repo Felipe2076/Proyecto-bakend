@@ -26,7 +26,7 @@
     <h3 class="h5">Enviar corrección</h3><p class="text-muted small">El código, la fecha y el ítem se conservan.</p>
     <label for="contacto" class="form-label">Contacto</label><input id="contacto" name="contacto" class="form-control mb-3" value="{{ actividad.contacto }}" required minlength="3" maxlength="150">
     <label for="servicio" class="form-label">Servicio</label><textarea id="servicio" name="servicio" class="form-control mb-3" required minlength="5" maxlength="200">{{ actividad.servicio }}</textarea>
-    <label for="evidencia" class="form-label">Reemplazar evidencia (opcional)</label><input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,application/pdf" class="form-control mb-3">
+    <label for="evidencia" class="form-label">Reemplazar evidencia (opcional)</label><input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,application/pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="form-control mb-3">
     <button class="btn btn-primary-custom align-self-start">Enviar a revisión</button>
   </form>
   {% endif %}

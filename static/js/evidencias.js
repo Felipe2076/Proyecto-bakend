@@ -23,9 +23,9 @@
               <div class="evid__galeria" aria-live="polite"></div>
               <form class="evid__subir" novalidate>
                 <label class="evid__zona" tabindex="0">
-                  <input type="file" name="archivo" accept="image/jpeg,image/png,application/pdf" hidden>
+                  <input type="file" name="archivo" accept="image/jpeg,image/png,application/pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
                   <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
-                  <span class="evid__zona-texto"><b>Arrastre aquí una foto o un PDF</b> o haga clic para elegirlo<br><small>JPG, PNG o PDF · máximo 10 MB</small></span>
+                  <span class="evid__zona-texto"><b>Arrastre aquí una foto, un PDF o un Excel</b> o haga clic para elegirlo<br><small>JPG, PNG, PDF o XLSX · máximo 10 MB</small></span>
                 </label>
                 <div class="evid__previa" hidden></div>
                 <input class="form-control mt-2" name="descripcion" maxlength="200" placeholder="Descripción breve (opcional): qué muestra la evidencia">
@@ -43,14 +43,16 @@
             const previa = modal.querySelector('.evid__previa'), error = modal.querySelector('.evid__error');
             error.hidden = true;
             if (!archivo) return;
-            const tipoOk = /^(image\/(jpeg|png)|application\/pdf)$/.test(archivo.type);
+            const esExcel = /\.xlsx$/i.test(archivo.name);
+            const tipoOk = esExcel || /^(image\/(jpeg|png)|application\/pdf)$/.test(archivo.type);
             if (!tipoOk || archivo.size > 10 * 1024 * 1024) {
-                error.textContent = !tipoOk ? 'Adjunte una imagen JPG/PNG o un PDF.' : 'El archivo supera los 10 MB.';
+                error.textContent = !tipoOk ? 'Adjunte una imagen JPG/PNG, un PDF o un Excel (.xlsx).' : 'El archivo supera los 10 MB.';
                 error.hidden = false; form.querySelector('[type=submit]').disabled = true; return;
             }
             const dt = new DataTransfer(); dt.items.add(archivo); input.files = dt.files;
             previa.hidden = false;
-            previa.innerHTML = archivo.type === 'application/pdf'
+            previa.innerHTML = esExcel ? `<i class="bi bi-file-earmark-excel text-success fs-2"></i><span>${esc(archivo.name)}</span>`
+                : archivo.type === 'application/pdf'
                 ? `<i class="bi bi-file-earmark-pdf text-danger fs-2"></i><span>${esc(archivo.name)}</span>`
                 : `<img alt="Vista previa" src="${URL.createObjectURL(archivo)}"><span>${esc(archivo.name)}</span>`;
             form.querySelector('[type=submit]').disabled = false;
@@ -105,8 +107,8 @@
         modal.querySelector('.evid__subir').hidden = lleno;
         galeria.innerHTML = d.evidencias.length ? `<div class="small text-muted mb-2">${d.cantidad} de ${d.maximo} evidencias${lleno ? ' · máximo alcanzado' : ''}</div><div class="evid__grilla">` +
             d.evidencias.map((e, i) => `
-              <a href="${esc(e.url)}" class="evid__item ${recien && i === 0 ? 'is-nueva' : ''}" data-ver="${esc(e.url)}" data-pdf="${e.es_pdf ? 1 : 0}" data-nombre="${esc(e.descripcion || e.nombre)}">
-                ${e.es_pdf ? '<span class="evid__pdf"><i class="bi bi-file-earmark-pdf"></i>PDF</span>' : `<img loading="lazy" alt="" src="${esc(e.url)}">`}
+              <a href="${esc(e.url)}" class="evid__item ${recien && i === 0 ? 'is-nueva' : ''}" ${e.formato === 'excel' ? 'download title="Descargar Excel"' : `data-ver="${esc(e.url)}" data-pdf="${e.es_pdf ? 1 : 0}"`} data-nombre="${esc(e.descripcion || e.nombre)}">
+                ${e.formato === 'excel' ? '<span class="evid__pdf evid__pdf--excel"><i class="bi bi-file-earmark-excel"></i>EXCEL</span>' : e.es_pdf ? '<span class="evid__pdf"><i class="bi bi-file-earmark-pdf"></i>PDF</span>' : `<img loading="lazy" alt="" src="${esc(e.url)}">`}
                 <span class="evid__pie"><b>${esc(e.descripcion || e.nombre)}</b><small>${esc(e.fecha)}${e.autor ? ' · ' + esc(e.autor) : ''}</small></span>
               </a>`).join('') + '</div>'
             : '<div class="evid__vacio"><i class="bi bi-images"></i><p class="mb-0">Aún no hay evidencias. Suba la primera: una foto del avance o un documento PDF.</p></div>';
@@ -216,5 +218,50 @@
         if (e.key.toLowerCase() !== 'e' || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement?.tagName || '')) return;
         const b = document.activeElement?.closest?.('[data-ticket], .card, tr')?.querySelector('[data-evidencias]');
         if (b) { e.preventDefault(); abrir(b); }
+    });
+
+    // Ficha completa: tocar una tarjeta o fila [data-ficha-url] (no sus botones) abre su detalle en una ventana,
+    // con sus evidencias y el botón para subir otra. Si algo falla, se navega a la página de detalle.
+    let ficha = null;
+    const INTERACTIVO = 'a, button, input, select, textarea, label, summary, details, form, [data-evidencias], [data-ficha-vecino], .dropdown-menu';
+    function crearFicha() {
+        if (ficha) return ficha;
+        ficha = document.createElement('div');
+        ficha.className = 'modal fade'; ficha.id = 'modal-ficha'; ficha.tabIndex = -1;
+        ficha.setAttribute('aria-labelledby', 'modal-ficha-titulo');
+        ficha.innerHTML = `<div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content evid">
+            <div class="evid__cabecera"><div><small>Ficha completa</small><h2 class="h5 mb-0" id="modal-ficha-titulo"></h2></div>
+            <a class="btn btn-sm btn-outline-light ms-auto me-2" data-ficha-pagina>Abrir página</a>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body ficha-modal"></div></div></div>`;
+        document.body.appendChild(ficha);
+        return ficha;
+    }
+    async function abrirFicha(el) {
+        const url = el.dataset.fichaUrl, m = crearFicha(), cuerpo = m.querySelector('.modal-body');
+        m.querySelector('#modal-ficha-titulo').textContent = el.dataset.fichaTitulo || '';
+        m.querySelector('[data-ficha-pagina]').href = url;
+        cuerpo.innerHTML = '<div class="text-center text-muted py-5"><span class="spinner-border"></span></div>';
+        window.bootstrap?.Modal.getOrCreateInstance(m).show();
+        try {
+            const r = await fetch(url, {credentials: 'same-origin', headers: {'Accept': 'text/html'}});
+            if (!r.ok) throw new Error();
+            const contenido = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('#contenido');
+            if (!contenido) throw new Error();
+            contenido.querySelectorAll('script, .breadcrumb').forEach(n => n.remove());
+            cuerpo.innerHTML = contenido.innerHTML;
+        } catch (err) { window.location.href = url; }
+    }
+    let arrastrando = false;
+    document.addEventListener('dragstart', () => { arrastrando = true; });
+    document.addEventListener('dragend', () => { setTimeout(() => { arrastrando = false; }, 0); });
+    document.addEventListener('click', e => {
+        const el = e.target.closest('[data-ficha-url]');
+        if (!el || arrastrando || e.target.closest(INTERACTIVO) || window.getSelection()?.toString()) return;
+        abrirFicha(el);
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || !document.activeElement?.matches?.('[data-ficha-url]')) return;
+        e.preventDefault(); abrirFicha(document.activeElement);
     });
 })();

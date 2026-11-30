@@ -161,6 +161,7 @@ def sesion_siged(request):
         "puede_encuestas": puede_ver(usuario, "encuestas"),
         "puede_administracion": puede_ver(usuario, "administracion"),
         "notificaciones_pendientes": pendientes,
+        "bienvenida": request.session.pop("bienvenida", False) if request.user.is_authenticated else False,
         "foto_actual": foto_actual,
         "iniciales_actual": iniciales(perfil.nombre) if perfil is not None else "",
     }

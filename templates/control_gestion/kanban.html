@@ -33,7 +33,7 @@
                 {% for req in filas %}
                 <tr class="kanban-ticket" data-ticket="{{ req.id_ticket }}" data-state="{{ req.estado_proceso }}">
                     <td class="px-3"><a href="{% url 'detalle_requerimiento' req.id_ticket %}" class="fw-bold font-monospace text-primary-custom">#{{ req.id_ticket }}</a><div class="small text-muted">{{ req.delegacion }}</div></td>
-                    <td><div class="fw-semibold">{{ req.vecino_nombre }}</div><div class="small text-muted text-truncate-2">{{ req.descripcion }}</div></td>
+                    <td><div class="fw-semibold">{% include "componentes/_vecino_ficha.html" with nombre=req.vecino_nombre pk=req.vecino_pk %}</div><div class="small text-muted text-truncate-2">{{ req.descripcion }}</div></td>
                     <td><span class="badge text-bg-light border">{{ req.tipo_entrada }}</span></td>
                     <td><span class="badge kanban-age {% if req.estado_proceso == 'Resuelto' %}text-bg-success{% else %}{{ req.semaforo_clase }}{% endif %}" data-age-class="{{ req.semaforo_clase }}" data-days="{{ req.dias_transcurridos }}">{% if req.estado_proceso == 'Resuelto' %}Cerrado{% else %}Día {{ req.dias_transcurridos }}{% endif %}</span></td>
                     <td>{% for col in columnas %}{% if col.estado == req.estado_proceso %}<span class="badge kanban-estado text-bg-{{ col.color }}">{{ col.nombre }}</span>{% endif %}{% endfor %}</td>
@@ -67,7 +67,7 @@
                 </div>
                 <div class="card-body p-2 kanban-cards-container" data-dropzone aria-label="{{ columna.nombre }}">
                     {% for req in columna.tickets %}
-                    <article class="card border-0 shadow-sm rounded-3 mb-2 p-3 kanban-ticket" data-ticket="{{ req.id_ticket }}" data-state="{{ req.estado_proceso }}" aria-label="Ticket {{ req.id_ticket }}" aria-describedby="kanban-help">
+                    <article class="card border-0 shadow-sm rounded-3 mb-2 p-3 kanban-ticket tarjeta-ficha" data-ficha-url="{% url 'detalle_requerimiento' req.id_ticket %}" data-ficha-titulo="Ticket {{ req.id_ticket }}" data-ticket="{{ req.id_ticket }}" data-state="{{ req.estado_proceso }}" aria-label="Ticket {{ req.id_ticket }}" aria-describedby="kanban-help">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                             <a href="{% url 'detalle_requerimiento' req.id_ticket %}" class="fw-bold font-monospace small text-primary-custom" draggable="false">#{{ req.id_ticket }}</a>
                             <span class="kanban-grip text-muted" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>

@@ -297,7 +297,7 @@ def compromiso_detalle_view(request, id_compromiso):
 
 def evidencia_compromiso_view(request, pk):
     """Archivo de evidencia de un compromiso, con el mismo alcance por delegación que la ficha."""
-    from django.http import FileResponse, Http404
+    from django.http import Http404
     from control_gestion.models import EvidenciaCompromiso
     from control_gestion.reportes import ambito, perfil_acceso
     perfil, error = perfil_acceso(request, 'compromisos')
@@ -306,12 +306,8 @@ def evidencia_compromiso_view(request, pk):
     e = EvidenciaCompromiso.objects.select_related('compromiso').filter(pk=pk).first()
     if e is None or not ambito(Compromiso.objects.filter(pk=e.compromiso_id), perfil).exists():
         raise Http404('Sin evidencia')
-    nombre = e.archivo.name.lower()
-    tipo = 'application/pdf' if nombre.endswith('.pdf') else ('image/png' if nombre.endswith('.png') else 'image/jpeg')
-    r = FileResponse(e.archivo.open('rb'), content_type=tipo)
-    r['X-Content-Type-Options'] = 'nosniff'
-    r['Content-Security-Policy'] = "default-src 'none'; sandbox"
-    return r
+    from control_gestion.evidencias import servir_archivo
+    return servir_archivo(e.archivo)
 
 
 def compromiso_form_view(request, id_compromiso=None):

@@ -88,11 +88,11 @@
                 <tbody>
                     {% for req in requerimientos %}
                     <tr>
-                        <td class="px-3 font-monospace fw-bold">
+                        <td class="px-3 font-monospace fw-bold text-nowrap">
                             <a href="{% url 'detalle_requerimiento' req.id_ticket %}" class="text-decoration-none text-primary-custom">#{{ req.id_ticket }}</a>
                         </td>
                         <td>
-                            <div class="fw-semibold">{{ req.vecino_nombre }}</div>
+                            <div class="fw-semibold">{% include "componentes/_vecino_ficha.html" with nombre=req.vecino_nombre pk=req.vecino_pk %}</div>
                             <small class="text-muted">{{ req.canal_ingreso }}</small>
                         </td>
                         <td>

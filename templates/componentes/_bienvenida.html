@@ -1,0 +1,28 @@
+{# Bienvenida grande y corta al ingresar (una vez por sesión). Se cierra sola, con Esc, con el botón o tocando fuera. #}
+<div class="bienvenida" id="bienvenida" role="dialog" aria-modal="true" aria-labelledby="bienvenida-titulo" tabindex="-1">
+    <div class="bienvenida__tarjeta">
+        <div class="bienvenida__sello" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+        <p class="bienvenida__saludo" data-saludo>Hola</p>
+        <h2 id="bienvenida-titulo" class="bienvenida__titulo">Bienvenido/a, {{ usuario_actual.nombre }}</h2>
+        <p class="bienvenida__rol">{{ usuario_actual.rol_etiqueta }}{% if usuario_actual.delegacion %} · {{ usuario_actual.delegacion }}{% endif %}</p>
+        <div class="bienvenida__datos">
+            {% if trimestre_vigente %}<span><b>{{ trimestre_vigente.periodo }}</b>día {{ trimestre_vigente.dia }} de {{ trimestre_vigente.dias_total }}</span>{% endif %}
+            {% if puede_notificaciones %}<span><b>{{ notificaciones_pendientes }}</b>{% if notificaciones_pendientes == 1 %}aviso pendiente{% else %}avisos pendientes{% endif %}</span>{% endif %}
+        </div>
+        <button type="button" class="btn btn-primary-custom bienvenida__boton" data-cerrar-bienvenida>Comenzar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+        <span class="bienvenida__barra" aria-hidden="true"></span>
+    </div>
+</div>
+<script>
+(() => {
+    const capa = document.getElementById('bienvenida');
+    const h = new Date().getHours();
+    capa.querySelector('[data-saludo]').textContent = h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+    const cerrar = () => { if (!capa.isConnected) return; capa.classList.add('es-saliendo'); setTimeout(() => capa.remove(), 260); document.removeEventListener('keydown', tecla); };
+    const tecla = e => { if (e.key === 'Escape' || e.key === 'Enter') cerrar(); };
+    document.addEventListener('keydown', tecla);
+    capa.addEventListener('click', e => { if (e.target === capa || e.target.closest('[data-cerrar-bienvenida]')) cerrar(); });
+    capa.querySelector('[data-cerrar-bienvenida]').focus({preventScroll: true});
+    setTimeout(cerrar, 3600);
+})();
+</script>

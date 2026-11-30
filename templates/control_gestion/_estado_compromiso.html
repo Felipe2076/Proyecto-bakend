@@ -1,0 +1,14 @@
+{# Estado como etiqueta: al hacer clic muestra los estados y mueve el compromiso sin botón «Mover». Usa el mismo envío que el Tubo (data-form-mover). #}
+<form method="post" action="{{ request.get_full_path }}" data-form-mover class="dropdown d-inline-block">
+    {% csrf_token %}
+    <input type="hidden" name="estado_anterior" value="{{ item.estado }}">
+    <input type="hidden" name="id_compromiso" value="{{ item.id_compromiso }}">
+    <input type="hidden" name="estado" value="{{ item.estado }}">
+    <button type="button" class="estado-pill estado-pill--{{ item.estado|slugify }}" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Estado de {{ item.id_compromiso }}: {{ item.estado|lower|capfirst }}. Cambiar estado">{{ item.estado|lower|capfirst }}<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+    <ul class="dropdown-menu menu-acciones">
+        <li><h6 class="dropdown-header">Mover a</h6></li>
+        {% for est in estados %}{% if est != 'INGRESADO' or not item.es_atencion %}
+        <li><button type="button" class="dropdown-item{% if item.estado == est %} active{% endif %}" data-estado-opcion="{{ est }}"{% if item.estado == est %} aria-current="true"{% endif %}><span class="estado-punto estado-punto--{{ est|slugify }}" aria-hidden="true"></span>{{ est|lower|capfirst }}</button></li>
+        {% endif %}{% endfor %}
+    </ul>
+</form>

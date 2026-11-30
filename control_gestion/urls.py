@@ -1,8 +1,9 @@
 from django.urls import path
-from . import views, views_extra, kanban, reportes, evidencias, web_revision, movimientos, buscador, evidencias_web
+from . import views, views_extra, kanban, reportes, evidencias, web_revision, movimientos, buscador, evidencias_web, asistente
 
 urlpatterns = [
     path("buscar/", buscador.sugerencias, name="buscador"),
+    path("asistente/", asistente.asistente, name="asistente"),
     path("evidencias/<str:tipo>/<str:codigo>/", evidencias_web.evidencias, name="evidencias_web"),
     path("evidencias/ticket/archivo/<int:pk>/", evidencias_web.ver_evidencia_ticket, name="ver_evidencia_ticket"),
     path("vecinos/por-rut/", buscador.vecino_por_rut, name="vecino_por_rut"),

@@ -129,6 +129,7 @@ def login_view(request):
                 auth_login(request, encontrado.user)
                 request.session["usuario"] = sesion_desde_usuario(encontrado)
                 request.session["notificaciones_leidas"] = []
+                request.session["bienvenida"] = True  # pantalla de bienvenida una sola vez (base.html)
                 perfil = sesion_desde_usuario(encontrado)
                 from control_gestion.trimestres import resumen_trimestre_vigente
                 trimestre = resumen_trimestre_vigente()

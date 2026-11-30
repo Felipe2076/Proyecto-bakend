@@ -1,0 +1,2 @@
+{# Nombre del vecino: al pasar el puntero muestra su ficha corta; al hacer clic abre la ficha completa. Recibe: nombre, pk. #}
+{% if pk %}<button type="button" class="vecino-ficha" data-ficha-vecino="{% url 'ficha_vecino' pk %}">{{ nombre }}</button>{% else %}{{ nombre }}{% endif %}

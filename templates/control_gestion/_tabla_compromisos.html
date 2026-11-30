@@ -5,20 +5,23 @@
             <tbody>
                 {% for item in pagina_compromisos %}
                 <tr>
-                    <td class="text-nowrap"><code>{{ item.id_compromiso }}</code>{% if item.es_atencion %}<div><span class="badge text-bg-info">Atención</span></div>{% endif %}</td>
-                    <td>{{ item.descripcion }}<div class="small text-muted">{{ item.vecino }}</div></td>
+                    <td class="text-nowrap">{% if item.es_atencion %}<code>{{ item.id_compromiso }}</code><div><span class="badge text-bg-info">Atención</span></div>{% else %}<a class="codigo-enlace" href="{% url 'compromiso_detalle' item.id_compromiso %}{% if consulta_ficha %}?{{ consulta_ficha }}{% endif %}" data-tip="Ver el detalle"><code>{{ item.id_compromiso }}</code></a>{% endif %}</td>
+                    <td>{{ item.descripcion }}<div class="small text-muted">{% include "componentes/_vecino_ficha.html" with nombre=item.vecino pk=item.vecino_pk %}</div></td>
                     <td>{{ item.funcionario }}<div class="small text-muted">{{ item.delegacion }}</div></td>
                     <td class="text-nowrap">{{ item.fecha_compromiso|fecha_breve }}</td>
-                    <td>{{ item.estado }}{% if item.vencido %}<div><span class="badge text-bg-danger">Vencido</span></div>{% endif %}</td>
+                    <td>{% include 'control_gestion/_estado_compromiso.html' %}{% if item.vencido %}<div class="mt-1"><span class="badge text-bg-danger" tabindex="0" data-tip="Venció el {{ item.fecha_compromiso|fecha_breve }} y aún no se realiza">Vencido</span></div>{% endif %}</td>
                     <td>{% if item.es_atencion %}<span class="text-muted small">—</span>{% else %}{% include 'componentes/_boton_evidencia.html' with tipo='compromiso' codigo=item.id_compromiso cantidad=item.evidencias %}{% endif %}</td>
-                    <td style="min-width: 13rem">
-                        <div class="d-flex flex-wrap gap-2 mb-1">
-                            {% if item.es_atencion %}{% if perms.requerimientos.change_atencion %}<a class="btn btn-sm btn-outline-primary" href="{{ item.url_editar }}">Modificar atención</a>{% endif %}{% else %}
-                            <a class="btn btn-primary-custom btn-sm" href="{% url 'compromiso_detalle' item.id_compromiso %}{% if consulta_ficha %}?{{ consulta_ficha }}{% endif %}">Ver</a>
-                            <a class="btn btn-sm btn-outline-primary" href="{% url 'compromiso_editar' item.id_compromiso %}" data-editar-ventana>Editar</a>
-                            <a class="btn btn-sm btn-outline-danger" href="{% url 'compromiso_eliminar' item.id_compromiso %}">Eliminar</a>{% endif %}
-                        </div>
-                        {% include 'control_gestion/_mover_compromiso.html' %}
+                    <td class="text-end">
+                        {% if item.es_atencion %}{% if perms.requerimientos.change_atencion %}<a class="btn btn-sm btn-outline-secondary" href="{{ item.url_editar }}"><i class="bi bi-pencil" aria-hidden="true"></i>Modificar atención</a>{% endif %}{% else %}
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-sm btn-acciones" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Más acciones para {{ item.id_compromiso }}" data-tip="Más acciones"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end menu-acciones">
+                                <li><a class="dropdown-item" href="{% url 'compromiso_detalle' item.id_compromiso %}{% if consulta_ficha %}?{{ consulta_ficha }}{% endif %}"><i class="bi bi-eye" aria-hidden="true"></i>Ver detalle</a></li>
+                                <li><a class="dropdown-item" href="{% url 'compromiso_editar' item.id_compromiso %}" data-editar-ventana><i class="bi bi-pencil" aria-hidden="true"></i>Editar</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item text-danger" href="{% url 'compromiso_eliminar' item.id_compromiso %}"><i class="bi bi-trash3" aria-hidden="true"></i>Eliminar…</a></li>
+                            </ul>
+                        </div>{% endif %}
                     </td>
                 </tr>
                 {% empty %}

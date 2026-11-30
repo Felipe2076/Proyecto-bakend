@@ -96,7 +96,7 @@ class EventoAgendaForm(FormularioBootstrap):
 
     class Meta:
         model = EventoAgenda
-        fields = ['titulo', 'tipo', 'fecha', 'hora', 'organizacion', 'delegacion', 'responsable', 'lugar']
+        fields = ['titulo', 'tipo', 'fecha', 'hora', 'organizacion', 'delegacion', 'lugar']
         labels = {'titulo': 'Actividad', 'tipo': 'Tipo (reunión, asamblea, capacitación…)'}
         widgets = {'fecha': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
                    'hora': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')}
@@ -113,7 +113,8 @@ class EventoAgendaForm(FormularioBootstrap):
         self.fields['organizacion'].widget.choices = self.fields['organizacion'].choices
         self.fields['organizacion'].empty_label = 'Ninguna (no es de una organización)'
         self.fields['organizacion'].help_text = 'Elija la organización; la actividad aparecerá en el calendario con su nombre.'
-        self.fields['delegacion'].help_text = 'Si deja la delegación vacía se usa la de la organización, cuando la tiene.'
+        self.fields['delegacion'].help_text = ('Si la deja vacía se usa la de la organización. El delegado de esa delegación '
+                                               'queda como responsable automáticamente.')
         self.fields['delegacion'].required = False
 
     def clean(self):
@@ -126,6 +127,9 @@ class EventoAgendaForm(FormularioBootstrap):
         elif organizacion is not None and organizacion.delegacion_id and organizacion.delegacion_id != data['delegacion'].pk:
             self.add_error('organizacion', f'«{organizacion.nombre}» pertenece a {organizacion.delegacion}; '
                                            'elija esa delegación o deje la delegación vacía.')
+        if data.get('delegacion') and not self.errors:
+            from cuentas.servicios import delegado_de
+            self.instance.responsable = delegado_de(data['delegacion'])
         return data
 
 

@@ -120,6 +120,13 @@
   });
 
   document.addEventListener('click', async event => {
+    // Etiqueta de estado (tabla de compromisos): elegir un estado del menú lo mueve como el botón «Mover».
+    const opcion = event.target.closest('[data-estado-opcion]');
+    if (opcion) {
+      const form = opcion.closest('[data-form-mover]');
+      if (form && opcion.dataset.estadoOpcion !== form.elements.namedItem('estado_anterior').value) mover(form, 'estado', opcion.dataset.estadoOpcion);
+      return;
+    }
     const copiar = event.target.closest('[data-copiar]');
     if (copiar) {
       try {

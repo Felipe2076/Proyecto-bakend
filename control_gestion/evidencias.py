@@ -1,4 +1,5 @@
-"""Validación y entrega de archivos privados de actividades."""
+"""Validación y entrega de archivos privados de evidencia (actividades, compromisos y tickets)."""
+import zipfile
 from pathlib import Path
 from PIL import Image, UnidentifiedImageError
 from django.http import FileResponse, Http404
@@ -8,6 +9,35 @@ from django.views.decorators.http import require_safe
 from control_gestion.models import Actividad
 
 MAX_PIXELES = 40_000_000  # ~ 8000 x 5000; mayor que eso no aporta como evidencia.
+MAX_XLSX_DESCOMPRIMIDO = 100 * 1024 * 1024  # evita «zip bomb»
+TIPOS_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf",
+              ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+
+def formato(nombre):
+    """«imagen», «pdf» o «excel» según la extensión del archivo guardado."""
+    ext = Path(str(nombre)).suffix.lower()
+    return "pdf" if ext == ".pdf" else "excel" if ext == ".xlsx" else "imagen"
+
+
+def tipo_evidencia(nombre):
+    """Valor del campo «tipo» de EvidenciaCompromiso/EvidenciaRequerimiento (CharField de 10)."""
+    return {"pdf": "DOCUMENTO", "excel": "PLANILLA"}.get(formato(nombre), "FOTO")
+
+
+def servir_archivo(archivo):
+    """FileResponse seguro para una evidencia: fotos y PDF se ven en el navegador; Excel se descarga."""
+    try:
+        stream = archivo.open("rb")
+    except FileNotFoundError:
+        raise Http404("El archivo de evidencia no está disponible.")
+    nombre = Path(archivo.name).name
+    mime = TIPOS_MIME.get(Path(nombre).suffix.lower(), "application/octet-stream")
+    descargar = mime not in ("image/png", "image/jpeg", "application/pdf")
+    respuesta = FileResponse(stream, content_type=mime, as_attachment=descargar, filename=nombre)
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    respuesta["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return respuesta
 
 def validar_archivo(archivo):
     if archivo.size > 10 * 1024 * 1024:
@@ -27,8 +57,20 @@ def validar_archivo(archivo):
             if ancho * alto > MAX_PIXELES:
                 raise ValueError("La imagen supera la resolución máxima permitida.")
             image.verify()
+        elif extension == '.xlsx':
+            # Un .xlsx es un ZIP: se exige la estructura de Excel, sin macros y con tamaño razonable al descomprimir.
+            with zipfile.ZipFile(archivo) as libro:
+                nombres = set(libro.namelist())
+                if 'xl/workbook.xml' not in nombres or '[Content_Types].xml' not in nombres:
+                    raise ValueError("El archivo no es un Excel (.xlsx) válido.")
+                if any(n.lower().endswith('vbaproject.bin') for n in nombres):
+                    raise ValueError("No se aceptan planillas con macros.")
+                if sum(i.file_size for i in libro.infolist()) > MAX_XLSX_DESCOMPRIMIDO:
+                    raise ValueError("El Excel es demasiado grande.")
         else:
-            raise ValueError("Adjunte una imagen JPG, PNG o un PDF.")
+            raise ValueError("Adjunte una imagen JPG o PNG, un PDF o un Excel (.xlsx).")
+    except zipfile.BadZipFile:
+        raise ValueError("El archivo no es un Excel (.xlsx) válido.")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise ValueError("La imagen está dañada o no es válida.")
     finally:
@@ -48,16 +90,7 @@ def ver_evidencia(request, codigo):
     actividad = get_object_or_404(qs, codigo=codigo)
     if not actividad.evidencia_archivo:
         raise Http404("Esta actividad no tiene un archivo adjunto.")
-    try:
-        stream = actividad.evidencia_archivo.open('rb')
-    except FileNotFoundError:
-        raise Http404("El archivo de evidencia no está disponible.")
-    extension = Path(actividad.evidencia_archivo.name).suffix.lower()
-    mime = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.pdf':'application/pdf'}.get(extension,'application/octet-stream')
-    response = FileResponse(stream, content_type=mime, as_attachment=mime=='application/octet-stream', filename=Path(actividad.evidencia_archivo.name).name)
-    response['X-Content-Type-Options']='nosniff'
-    response['Content-Security-Policy']="default-src 'none'; sandbox"
-    return response
+    return servir_archivo(actividad.evidencia_archivo)
 
 
 def puede_validar(perfil):

@@ -113,13 +113,8 @@
                                 <div class="invalid-feedback">{% if errores.tipo_entrada %}{{ errores.tipo_entrada }}{% else %}Seleccione el tipo.{% endif %}</div>
                             </div>
                             <div class="col-md-6">
-                                <label for="funcionario_asignado" class="form-label fw-semibold">Funcionario asignado</label>
-                                <select class="form-select" id="funcionario_asignado" name="funcionario_asignado">
-                                    <option value="">Por asignar</option>
-                                    {% for func in funcionarios %}
-                                    <option value="{{ func }}" {% if valores.funcionario_asignado == func %}selected{% endif %}>{{ func }}</option>
-                                    {% endfor %}
-                                </select>
+                                <span class="form-label fw-semibold d-block">Responsable</span>
+                                <p class="asignacion-automatica"><i class="bi bi-person-check" aria-hidden="true"></i>Se asigna automáticamente al delegado de la delegación elegida.</p>
                             </div>
                         </div>
                         <div class="mb-4">

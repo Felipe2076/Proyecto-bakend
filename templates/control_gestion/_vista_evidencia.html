@@ -1,7 +1,14 @@
-{# Evidencia de una actividad: miniatura (foto) o ícono (PDF); al tocarla se abre en la ventana de evidencias. #}
-{% with es_pdf=nombre|lower|slice:"-4:" %}
-<a class="evid-mini text-decoration-none" href="{{ url }}" target="_blank" rel="noopener" data-ver-evidencia="{{ url }}" data-pdf="{% if es_pdf == '.pdf' %}1{% else %}0{% endif %}" data-titulo="{{ nombre }}" title="Ver evidencia: {{ nombre }}">
-    {% if es_pdf == '.pdf' %}<span class="evid-mini__pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</span>{% else %}<img src="{{ url }}" alt="Evidencia {{ nombre }}" loading="lazy" width="56" height="42">{% endif %}
+{# Evidencia de una actividad: miniatura (foto) o ícono (PDF/Excel). Foto y PDF se abren en el visor; Excel se descarga. #}
+{% with ext=nombre|lower|slice:"-5:" %}
+{% if ext == ".xlsx" %}
+<a class="evid-mini text-decoration-none" href="{{ url }}" download title="Descargar Excel: {{ nombre }}">
+    <span class="evid-mini__pdf evid-mini__pdf--excel"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</span>
     <span class="evid-mini__nombre text-break">{{ nombre }}</span>
 </a>
+{% else %}
+<a class="evid-mini text-decoration-none" href="{{ url }}" target="_blank" rel="noopener" data-ver-evidencia="{{ url }}" data-pdf="{% if ext|slice:"-4:" == '.pdf' %}1{% else %}0{% endif %}" data-titulo="{{ nombre }}" title="Ver evidencia: {{ nombre }}">
+    {% if ext|slice:"-4:" == '.pdf' %}<span class="evid-mini__pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</span>{% else %}<img src="{{ url }}" alt="Evidencia {{ nombre }}" loading="lazy" width="56" height="42">{% endif %}
+    <span class="evid-mini__nombre text-break">{{ nombre }}</span>
+</a>
+{% endif %}
 {% endwith %}

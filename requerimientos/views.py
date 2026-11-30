@@ -227,7 +227,6 @@ def nuevo_requerimiento_view(request):
             "areas": opciones_areas(),
             "canales": opciones_canales(),
             "tipos": tipos_entrada(),
-            "funcionarios": opciones_funcionarios(),
             "paises": PAISES,
             "valores": valores,
             "errores": errores,

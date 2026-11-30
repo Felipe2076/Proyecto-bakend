@@ -1,6 +1,6 @@
 # SIGED-SGR Delegaciones La Serena
 
-Sistema de gestión de delegaciones municipales: atención ciudadana, tickets, actividad y evidencia, compromisos, agenda e indicadores. Equipo Los watones PC: Felipe, Aixa y Gabriel.
+Sistema de gestión de delegaciones municipales: atención ciudadana, tickets, actividad y evidencia, compromisos, agenda e indicadores.
 
 ## Evaluación Sumativa 3
 

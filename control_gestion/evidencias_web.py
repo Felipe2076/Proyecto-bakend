@@ -1,15 +1,15 @@
 """Evidencias desde la web: listar y subir fotos/PDF de compromisos y tickets desde la tarjeta, la fila o la ficha.
 
 Mismo alcance por delegación que las pantallas de origen y la misma validación de archivos que la app
-(control_gestion.evidencias.validar_archivo: JPG/PNG/PDF reales, máximo 10 MB). Máximo 10 evidencias por registro.
+(control_gestion.evidencias.validar_archivo: JPG/PNG/PDF/XLSX reales, máximo 10 MB). Máximo 10 evidencias por registro.
 """
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
-from control_gestion.evidencias import validar_archivo
+from control_gestion.evidencias import formato, servir_archivo, tipo_evidencia, validar_archivo
 from control_gestion.kanban import perfil_actual, tickets_visibles
 from control_gestion.models import Compromiso, EvidenciaCompromiso
 from cuentas.auth import puede_ver
@@ -34,7 +34,7 @@ def _registro(perfil, tipo, codigo):
 def _json(e, tipo):
     nombre = e.archivo.name.rsplit("/", 1)[-1]
     return {
-        "id": e.pk, "tipo": e.tipo, "es_pdf": e.tipo == "DOCUMENTO", "descripcion": e.descripcion,
+        "id": e.pk, "tipo": e.tipo, "es_pdf": formato(e.archivo.name) == "pdf", "formato": formato(e.archivo.name), "descripcion": e.descripcion,
         "url": reverse(TIPOS[tipo][3], args=[e.pk]), "nombre": nombre,
         "fecha": e.fecha.strftime("%d/%m/%Y %H:%M"),
         "autor": _autor(e),
@@ -84,7 +84,7 @@ def evidencias(request, tipo, codigo):
             messages.error(request, error)
             return redirect(ficha, codigo)
         Modelo.objects.create(**{campo: registro}, archivo=archivo,
-                              tipo="DOCUMENTO" if archivo.name.lower().endswith(".pdf") else "FOTO",
+                              tipo=tipo_evidencia(archivo.name),
                               descripcion=" ".join(request.POST.get("descripcion", "").split())[:200],
                               subido_por=request.user)
         if not quiere_json:
@@ -106,9 +106,4 @@ def ver_evidencia_ticket(request, pk):
     e = EvidenciaRequerimiento.objects.filter(pk=pk).first()
     if e is None or not tickets_visibles(perfil).filter(pk=e.requerimiento_id).exists():
         raise Http404("Sin evidencia")
-    nombre = e.archivo.name.lower()
-    tipo = "application/pdf" if nombre.endswith(".pdf") else ("image/png" if nombre.endswith(".png") else "image/jpeg")
-    r = FileResponse(e.archivo.open("rb"), content_type=tipo)
-    r["X-Content-Type-Options"] = "nosniff"
-    r["Content-Security-Policy"] = "default-src 'none'; sandbox"
-    return r
+    return servir_archivo(e.archivo)

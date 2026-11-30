@@ -105,6 +105,22 @@ def funcionario_por_texto(texto):
     return Funcionario.objects.filter(nombre__iexact=limpio).first()
 
 
+def delegado_de(delegacion):
+    """Responsable automático de una delegación: el funcionario con cargo «Delegado/a…»; si no hay,
+    el administrador de esa delegación. Lo usan las actividades de organizaciones y los tickets."""
+    if delegacion is None:
+        return None
+    from cuentas.models import EstadoRegistro, Usuario
+    delegado = (Funcionario.objects.filter(delegacion=delegacion, cargo__nombre__istartswith="delegad")
+                .order_by("pk").first())
+    if delegado is None:
+        admin = (Usuario.objects.select_related("funcionario")
+                 .filter(delegacion=delegacion, rol__codigo="administrador", estado=EstadoRegistro.ACTIVO)
+                 .order_by("pk").first())
+        delegado = admin.funcionario if admin else None
+    return delegado
+
+
 _HASH_FICTICIO = None
 
 

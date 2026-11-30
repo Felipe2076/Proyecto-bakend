@@ -84,22 +84,29 @@
                 </div>
                 <div class="card-body p-2 kanban-cards-container">
                     {% for item in col.items %}
-                    <div class="card border-0 shadow-xs rounded-3 mb-2 p-3" draggable="true" data-mover="estado">
+                    <div class="card border-0 shadow-xs rounded-3 mb-2 p-3{% if not item.es_atencion %} tarjeta-ficha{% endif %}" draggable="true" data-mover="estado"{% if not item.es_atencion %} tabindex="0" data-ficha-url="{% url 'compromiso_detalle' item.id_compromiso %}" data-ficha-titulo="Compromiso {{ item.id_compromiso }}"{% endif %}>
                         <div class="d-flex justify-content-between mb-1">
                             <span class="fw-bold font-monospace small text-primary-custom"><i class="bi bi-grip-vertical" aria-hidden="true"></i> {{ item.id_compromiso }}</span>
                             <small class="text-muted">{{ item.fecha_compromiso|fecha_breve }}</small>
                         </div>
-                        {% if item.vencido %}<span class="badge text-bg-danger align-self-start mb-2">Vencido</span>{% endif %}
+                        {% if item.vencido %}<span class="badge text-bg-danger align-self-start mb-2" tabindex="0" data-tip="Venció el {{ item.fecha_compromiso|fecha_breve }} y aún no se realiza">Vencido</span>{% endif %}
                         <p class="small mb-2 {% if item.estado == 'REALIZADO' %}text-decoration-line-through text-muted{% else %}fw-semibold{% endif %}">{{ item.descripcion }}</p>
-                        <div class="small mb-1"><strong>Solicitante:</strong> {{ item.vecino }}</div><div class="small text-muted mb-1">Responsable: {{ item.funcionario }}</div>{% if item.territorio %}<div class="small text-muted mb-1">Territorio: {{ item.territorio }}</div>{% endif %}{% if item.apoyo %}<div class="small text-primary mb-2">Apoyo: {{ item.apoyo }}</div>{% endif %}{% if item.observaciones %}<details class="small mb-2"><summary>Avance y observaciones</summary><p class="mt-1">{{ item.observaciones }}</p></details>{% endif %}
-                        <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
-                            {% if item.es_atencion %}<span class="badge text-bg-info">Atención</span>{% if perms.requerimientos.change_atencion %}<a class="btn btn-outline-primary btn-sm py-0" href="{{ item.url_editar }}">Modificar</a>{% endif %}{% else %}
-                            <a class="btn btn-primary-custom btn-sm" href="{% url 'compromiso_detalle' item.id_compromiso %}{% if consulta_ficha %}?{{ consulta_ficha }}{% endif %}">Ver</a>
-                            <a class="btn btn-outline-primary btn-sm py-0" href="{% url 'compromiso_editar' item.id_compromiso %}?vista=tarjetas" data-editar-ventana>Editar</a>
-                            <a class="btn btn-outline-danger btn-sm py-0" href="{% url 'compromiso_eliminar' item.id_compromiso %}">Eliminar</a>{% endif %}
+                        <div class="small mb-1"><strong>Solicitante:</strong> {% include "componentes/_vecino_ficha.html" with nombre=item.vecino pk=item.vecino_pk %}</div><div class="small text-muted mb-1">Responsable: {{ item.funcionario }}</div>{% if item.territorio %}<div class="small text-muted mb-1">Territorio: {{ item.territorio }}</div>{% endif %}{% if item.apoyo %}<div class="small text-primary mb-2">Apoyo: {{ item.apoyo }}</div>{% endif %}{% if item.observaciones %}<details class="small mb-2"><summary>Avance y observaciones</summary><p class="mt-1">{{ item.observaciones }}</p></details>{% endif %}
+                        {# Tarjeta con pocas acciones: tocarla abre la ficha; estado clicable (o arrastre); evidencias; menú «⋯». #}
+                        <div class="tarjeta-acciones">
+                            {% include 'control_gestion/_estado_compromiso.html' %}
+                            {% if item.es_atencion %}<span class="badge text-bg-info">Atención</span>{% if perms.requerimientos.change_atencion %}<a class="btn btn-outline-secondary btn-sm" href="{{ item.url_editar }}">Modificar atención</a>{% endif %}{% else %}
+                            {% include 'componentes/_boton_evidencia.html' with tipo='compromiso' codigo=item.id_compromiso cantidad=item.evidencias %}
+                            <div class="dropdown ms-auto">
+                                <button type="button" class="btn btn-sm btn-acciones" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Más acciones para {{ item.id_compromiso }}" data-tip="Más acciones"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end menu-acciones">
+                                    <li><a class="dropdown-item" href="{% url 'compromiso_detalle' item.id_compromiso %}{% if consulta_ficha %}?{{ consulta_ficha }}{% endif %}"><i class="bi bi-eye" aria-hidden="true"></i>Ver detalle</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'compromiso_editar' item.id_compromiso %}?vista=tarjetas" data-editar-ventana><i class="bi bi-pencil" aria-hidden="true"></i>Editar</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item text-danger" href="{% url 'compromiso_eliminar' item.id_compromiso %}"><i class="bi bi-trash3" aria-hidden="true"></i>Eliminar…</a></li>
+                                </ul>
+                            </div>{% endif %}
                         </div>
-                        {% if not item.es_atencion %}<div class="mb-2">{% include 'componentes/_boton_evidencia.html' with tipo='compromiso' codigo=item.id_compromiso cantidad=item.evidencias %}</div>{% endif %}
-                        {% include 'control_gestion/_mover_compromiso.html' %}
                     </div>
                     {% empty %}
                     <p class="text-muted small text-center py-3">Sin compromisos</p>

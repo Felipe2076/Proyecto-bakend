@@ -86,6 +86,7 @@
             '</ol>';
     }
 
+    window.sigedAbrirFicha = url => abrirFicha(url);  // la usa la ficha corta de ventanitas.js
     async function abrirFicha(url) {
         let modal = document.getElementById('ficha-vecino');
         if (!modal) {

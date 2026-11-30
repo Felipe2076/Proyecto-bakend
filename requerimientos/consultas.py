@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from cuentas.models import Delegacion
-from cuentas.servicios import funcionario_por_texto, obtener_parametros, siguiente_codigo
+from cuentas.servicios import delegado_de, funcionario_por_texto, obtener_parametros, siguiente_codigo
 from cuentas.models import Funcionario
 from cuentas.vocabulario import AREAS_ESTRATEGICAS, CANALES_INGRESO, TIPOS_TICKET
 from requerimientos.models import AreaSoporte, CanalIngreso, Requerimiento, TipoGestion, Vecino
@@ -38,6 +38,7 @@ def ticket_a_dict(req):
     return {
         "id_ticket": req.codigo,
         "vecino_nombre": req.vecino.nombre_mostrado,
+        "vecino_pk": req.vecino_id,
         "vecino_rut": req.vecino.rut or "",
         "telefono_whatsapp": req.vecino.telefono,
         "email": req.vecino.correo or "",
@@ -175,7 +176,10 @@ def crear_requerimiento(valores):
         vecino.es_extranjero = valores["es_extranjero"] == "si"
         vecino.nacionalidad = valores.get("nacionalidad") or None
         vecino.save(update_fields=["es_extranjero", "nacionalidad"])
-    asignado = valores["funcionario_asignado"] or ""
+    asignado = valores.get("funcionario_asignado") or ""
+    funcionario = funcionario_por_texto(asignado) if asignado else delegado_de(delegacion)
+    if funcionario is not None and not asignado:
+        asignado = funcionario.nombre
     return Requerimiento.objects.create(
         codigo=siguiente_codigo(Requerimiento, "codigo", "TK-", 4, minimo=1000),
         vecino=vecino,
@@ -185,7 +189,7 @@ def crear_requerimiento(valores):
         area=area,
         descripcion=valores["descripcion"],
         fecha_ingreso=timezone.localdate(),
-        funcionario=funcionario_por_texto(asignado) if asignado else None,
+        funcionario=funcionario,
         asignado_a=asignado,
         estado=Requerimiento.Estado.PENDIENTE,
     )
