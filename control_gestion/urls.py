@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_extra, kanban, reportes, evidencias, web_revision, movimientos, buscador, evidencias_web, asistente
+from . import views, agenda, actividades, compromisos, notificaciones, kanban, reportes, evidencias, web_revision, movimientos, buscador, evidencias_web, asistente
 
 urlpatterns = [
     path("buscar/", buscador.sugerencias, name="buscador"),
@@ -28,20 +28,20 @@ urlpatterns = [
     ),
     path("resumen/", views.resumen_delegacion_view, name="resumen_delegacion"),
     path("agenda/<str:origen>/<str:codigo>/mover/", movimientos.mover_agenda, name="agenda_mover"),
-    path("agenda/", views_extra.agenda_view, name="agenda"),
-    path("actividades/", views_extra.actividades_diarias_view, name="actividades_diarias"),
-    path("compromisos/<str:id_compromiso>/ver/", views_extra.compromiso_detalle_view, name="compromiso_detalle"),
-    path("compromisos/nuevo/", views_extra.compromiso_form_view, name="compromiso_nuevo"),
-    path("compromisos/evidencia/<int:pk>/", views_extra.evidencia_compromiso_view, name="evidencia_compromiso"),
+    path("agenda/", agenda.agenda_view, name="agenda"),
+    path("actividades/", actividades.actividades_diarias_view, name="actividades_diarias"),
+    path("compromisos/<str:id_compromiso>/ver/", compromisos.compromiso_detalle_view, name="compromiso_detalle"),
+    path("compromisos/nuevo/", compromisos.compromiso_form_view, name="compromiso_nuevo"),
+    path("compromisos/evidencia/<int:pk>/", compromisos.evidencia_compromiso_view, name="evidencia_compromiso"),
     path(
         "compromisos/<str:id_compromiso>/editar/",
-        views_extra.compromiso_form_view,
+        compromisos.compromiso_form_view,
         name="compromiso_editar",
     ),
     path(
         "compromisos/<str:id_compromiso>/eliminar/",
-        views_extra.compromiso_eliminar_view,
+        compromisos.compromiso_eliminar_view,
         name="compromiso_eliminar",
     ),
-    path("notificaciones/", views_extra.notificaciones_view, name="notificaciones"),
+    path("notificaciones/", notificaciones.notificaciones_view, name="notificaciones"),
 ]
