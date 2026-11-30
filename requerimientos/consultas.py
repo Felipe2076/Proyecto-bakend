@@ -11,7 +11,6 @@ from requerimientos.models import AreaSoporte, CanalIngreso, Requerimiento, Tipo
 
 # Ya no se ofrecen personas de referencia inventadas: la asignación usa
 # funcionarios reales. Se conserva el nombre por compatibilidad de importación.
-FUNCIONARIOS_REFERENCIA = []
 SIN_ASIGNAR = "Sin asignar"
 
 
@@ -78,15 +77,12 @@ def opciones_tipos():
     return list(TIPOS_TICKET)
 
 
-def opciones_funcionarios(extra="", delegacion=None):
-    """Funcionarios activos reales; si se indica delegación, solo los de ella."""
-    qs = Funcionario.objects.filter(estado="activo")
-    if delegacion is not None:
-        qs = qs.filter(delegacion=delegacion)
-    nombres = list(qs.order_by("nombre").values_list("nombre", flat=True))
-    if extra and extra not in nombres:
-        nombres.append(extra)
-    return nombres
+ACTUAL = "__actual__"  # valor del selector que conserva la asignación vigente del ticket
+
+
+def opciones_funcionarios(delegacion):
+    """Funcionarios activos de la delegación del ticket (se eligen por código)."""
+    return Funcionario.objects.filter(estado="activo", delegacion=delegacion).order_by("nombre")
 
 
 def _tipo(nombre):

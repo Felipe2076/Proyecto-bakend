@@ -15,7 +15,7 @@ from cuentas.auth import puede_ver
 from cuentas.servicios import nombres_delegaciones
 
 
-def datos(request):
+def datos(request, por_pagina=False):
     from requerimientos.views import _tickets_con_semaforo
     perfil = perfil_actual(request)
     if perfil is None:
@@ -33,9 +33,14 @@ def datos(request):
         from core.busqueda import buscar
         qs = buscar(qs, q, ['codigo', 'vecino__nombre', 'vecino__rut', 'descripcion',
                             'tipo_gestion__nombre', 'area__nombre', 'asignado_a', 'funcionario__nombre'])
-    rows = _tickets_con_semaforo(qs.order_by('-fecha_ingreso','-codigo'))
-    if filtros['semaforo']:
-        rows = [r for r in rows if r['semaforo_nivel'].casefold() == filtros['semaforo'].casefold()]
+    qs = qs.order_by('-fecha_ingreso','-codigo')
+    if por_pagina and not filtros['semaforo']:
+        rows = qs  # la pantalla pagina en la base y arma solo las filas de la página
+    else:
+        # El semáforo se calcula en Python: con ese filtro (y para exportar) se arman todas las filas.
+        rows = _tickets_con_semaforo(qs)
+        if filtros['semaforo']:
+            rows = [r for r in rows if r['semaforo_nivel'].casefold() == filtros['semaforo'].casefold()]
     delegaciones = nombres_delegaciones() if perfil.rol.codigo == 'superusuario' else [perfil.delegacion.nombre] if perfil.delegacion_id else []
     return (rows, filtros, delegaciones), None
 
@@ -49,19 +54,22 @@ def lista(request):
         from django.contrib import messages
         messages.error(request,'Su perfil solo puede consultar su delegación.')
         return redirect('inicio')
-    result, error = datos(request)
+    result, error = datos(request, por_pagina=True)
     if error is not None:
         return error
     rows, filtros, delegaciones = result
     from core.paginacion import paginar
+    from requerimientos.views import _tickets_con_semaforo
     page,paginacion=paginar(request,rows)
     paginator=paginacion["paginator"]
+    if not isinstance(rows, list):
+        page.object_list = _tickets_con_semaforo(page.object_list)
     query = request.GET.copy()
     query.pop('page', None)
     return render(request, 'requerimientos/lista.html', {
         'requerimientos': page, 'page_obj': page, 'paginator': paginator,
         'paginas': paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
-        'consulta_filtros': query.urlencode(), 'total_resultados': len(rows),
+        'consulta_filtros': query.urlencode(), 'total_resultados': paginator.count,
         'delegaciones': delegaciones, 'niveles_semaforo': ['Verde','Amarillo','Rojo'],
         'estados_proceso': ['Pendiente','En Proceso','Cuello Botella Central','Resuelto'],
         'filtros_activos': any(filtros.values()),

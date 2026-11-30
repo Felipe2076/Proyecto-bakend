@@ -116,6 +116,11 @@ class Actividad(CodigoAutomaticoMixin, models.Model):
         return PurePosixPath(self.evidencia_archivo.name or '').name
 
 
+class CompromisosVigentes(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(anulado_en__isnull=True)
+
+
 class Compromiso(CodigoAutomaticoMixin, models.Model):
     """Compromiso del tubo de trabajo (ex tubo_trabajo.json)."""
 
@@ -139,6 +144,11 @@ class Compromiso(CodigoAutomaticoMixin, models.Model):
     fecha_ingreso = models.DateField(default=timezone.localdate)
     fecha_compromiso = models.DateField()
     estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.INGRESADO)
+    # Anular en vez de borrar: se oculta en todo el sistema y conserva historial y evidencias.
+    anulado_en = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = CompromisosVigentes()
+    todos = models.Manager()
 
     class Meta:
         verbose_name = "compromiso (tubo de trabajo)"

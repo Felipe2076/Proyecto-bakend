@@ -103,7 +103,7 @@
                                     <li><a class="dropdown-item" href="{% url 'compromiso_detalle' item.id_compromiso %}{% if consulta_ficha %}?{{ consulta_ficha }}{% endif %}"><i class="bi bi-eye" aria-hidden="true"></i>Ver detalle</a></li>
                                     <li><a class="dropdown-item" href="{% url 'compromiso_editar' item.id_compromiso %}?vista=tarjetas" data-editar-ventana><i class="bi bi-pencil" aria-hidden="true"></i>Editar</a></li>
                                     <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item text-danger" href="{% url 'compromiso_eliminar' item.id_compromiso %}"><i class="bi bi-trash3" aria-hidden="true"></i>Eliminar…</a></li>
+                                    <li><a class="dropdown-item text-danger" href="{% url 'compromiso_eliminar' item.id_compromiso %}"><i class="bi bi-x-circle" aria-hidden="true"></i>Anular…</a></li>
                                 </ul>
                             </div>{% endif %}
                         </div>

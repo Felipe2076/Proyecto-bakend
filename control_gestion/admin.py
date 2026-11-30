@@ -67,6 +67,10 @@ class CompromisoAdmin(admin.ModelAdmin):
     list_filter = ("estado", "delegacion", "funcionario")
     autocomplete_fields = ("vecino", "funcionario", "delegacion")
     date_hierarchy = "fecha_compromiso"
+    readonly_fields = ("anulado_en",)
+
+    def get_queryset(self, request):
+        return Compromiso.todos.select_related("vecino", "funcionario", "delegacion")  # el admin técnico ve también los anulados
 
 
 @admin.register(EventoAgenda)

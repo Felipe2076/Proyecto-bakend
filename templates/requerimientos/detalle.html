@@ -164,9 +164,10 @@
                         <div class="mb-3">
                             <label for="funcionario_asignado" class="form-label small">Funcionario</label>
                             <select id="funcionario_asignado" name="funcionario_asignado" class="form-select">
-                                <option value="" {% if not ticket.funcionario_asignado %}selected{% endif %}>Sin asignar</option>
+                                {% if asignacion_actual %}<option value="{{ ACTUAL }}" selected>{{ asignacion_actual }} (actual)</option>{% endif %}
+                                <option value="" {% if not asignacion_actual %}selected{% endif %}>Sin asignar</option>
                                 {% for func in funcionarios %}
-                                <option value="{{ func }}" {% if func == ticket.funcionario_asignado %}selected{% endif %}>{{ func }}</option>
+                                <option value="{{ func.codigo }}">{{ func.nombre }}</option>
                                 {% endfor %}
                             </select>
                             <div class="form-text">Funcionarios activos de la delegación {{ ticket.delegacion }}.</div>

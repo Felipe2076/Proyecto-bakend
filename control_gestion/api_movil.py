@@ -149,7 +149,7 @@ def actividad_json(a):
     return {'codigo':a.codigo,'fecha':a.fecha_actividad,'servicio':a.servicio,'contacto':a.contacto,'meta':a.meta.nombre,'meta_codigo':a.meta.codigo,'funcionario':a.funcionario.nombre_mostrado,'funcionario_codigo':a.funcionario.codigo,
         'tipo':a.tipo_registro,'estado':a.estado_revision,'version':a.version_revision,'validada':a.punto_validado,'verificador':a.codigo_verificador,
         'evidencia':f'/api/v1/actividades/{a.codigo}/evidencia/' if a.evidencia_archivo else '',
-        'historial':[{'estado':r.estado_nuevo,'comentario':r.comentario,'fecha':r.fecha,'autor':r.autor.get_full_name() or 'Verificador','version':r.version} for r in a.revisiones.select_related('autor').all()]}
+        'historial':[{'estado':r.estado_nuevo,'comentario':r.comentario,'fecha':r.fecha,'autor':r.autor.get_full_name() or 'Verificador','version':r.version} for r in a.revisiones.all()]}  # usa el prefetch 'revisiones__autor' de la lista
 
 def paginado(request,qs,serialize):
     try:size=int(request.GET.get('per_page','10'))

@@ -25,6 +25,8 @@ from cuentas.fotos import FotoInvalida, guardar_foto, puede_ver_foto, quitar_fot
 from cuentas.models import Delegacion, Usuario
 
 LIMITE = 500
+LIMITE_USUARIOS = 2000
+LIMITE_BAJAS = 5000
 CAMPOS_ORG = ['nombre', 'tipo', 'telefono', 'correo', 'descripcion', 'domicilio_legal', 'delegacion', 'territorio',
               'presidente_nombre', 'presidente_rut', 'tesorero_nombre', 'tesorero_rut', 'secretario_nombre',
               'secretario_rut', 'vigencia_directiva_hasta', 'socios_activos', 'fecha_constitucion',
@@ -43,7 +45,10 @@ def _desde(request):
     texto = (request.GET.get('desde') or '').strip()
     if not texto:
         return None
-    marca = parse_datetime(texto.replace(' ', '+'))
+    try:
+        marca = parse_datetime(texto.replace(' ', '+'))
+    except ValueError:  # bien formada pero imposible (mes 13): Django lanza ValueError en vez de devolver None
+        marca = None
     if marca is None:
         raise ErrorRevision('El parámetro «desde» debe ser una fecha ISO 8601 (use servidor_ahora).', 400)
     return marca if timezone.is_aware(marca) else timezone.make_aware(marca)
@@ -160,10 +165,23 @@ def foto_usuario(request, codigo):
 
 
 # ---------------------------------------------------------------- listas
+def _tramo(qs, campo, limite):
+    """Primeras «limite» filas por «campo». Si quedan más, devuelve también la marca de la última enviada:
+    el teléfono la recibe como servidor_ahora y su próximo «desde» sigue desde ahí, sin perder filas.
+    shortcut: más de «limite» filas con la misma marca exacta repetirían el tramo; con cientos de usuarios no ocurre."""
+    filas = list(qs.order_by(campo, 'pk')[:limite + 1])
+    return filas[:limite], (getattr(filas[limite - 1], campo) if len(filas) > limite else None)
+
+
+def _marca(ahora, *cortes):
+    return min([c for c in cortes if c] or [ahora])
+
+
 @api(['GET'])
 def usuarios(request):
-    qs = _cambiados(usuarios_visibles(request.perfil_movil), _desde(request))
-    return respuesta({'servidor_ahora': _iso(timezone.now()), 'usuarios': [usuario_json(u) for u in qs[:2000]]})
+    ahora = timezone.now()
+    filas, corte = _tramo(_cambiados(usuarios_visibles(request.perfil_movil), _desde(request)), 'actualizado', LIMITE_USUARIOS)
+    return respuesta({'servidor_ahora': _iso(_marca(ahora, corte)), 'usuarios': [usuario_json(u) for u in filas]})
 
 
 @api(['GET'])
@@ -318,16 +336,18 @@ def sincronizar(request):
     if desde:
         bajas = bajas.filter(fecha__gte=desde)
     ver = _ver_ruts(request)
+    usuarios_tramo, corte_usuarios = _tramo(_cambiados(usuarios_visibles(perfil), desde), 'actualizado', LIMITE_USUARIOS)
+    bajas, corte_bajas = _tramo(bajas, 'fecha', LIMITE_BAJAS)
     return respuesta({
-        'servidor_ahora': _iso(ahora),
+        'servidor_ahora': _iso(_marca(ahora, corte_usuarios, corte_bajas)),
         'desde': _iso(desde),
         'perfil': usuario_json(perfil),
-        'usuarios': [usuario_json(u) for u in _cambiados(usuarios_visibles(perfil), desde)[:2000]],
+        'usuarios': [usuario_json(u) for u in usuarios_tramo],
         'delegaciones': [{'id': x.pk, 'uuid': str(x.uuid) if x.uuid else None, 'nombre': x.nombre, 'direccion': x.direccion}
                          for x in _cambiados(Delegacion.objects.order_by('nombre'), desde)],
         'territorios': [{'id': x.pk, 'uuid': str(x.uuid) if x.uuid else None, 'nombre': x.nombre, 'delegacion_id': x.delegacion_id}
                         for x in _cambiados(TerritorioDelegacion.objects.order_by('nombre'), desde)],
         'organizaciones': [organizacion_json(o, ver) for o in orgs],
         'organizaciones_siguiente': siguiente,
-        'bajas': [{'modelo': b.modelo, 'uuid': str(b.uuid), 'codigo': b.codigo, 'fecha': _iso(b.fecha)} for b in bajas[:5000]],
+        'bajas': [{'modelo': b.modelo, 'uuid': str(b.uuid), 'codigo': b.codigo, 'fecha': _iso(b.fecha)} for b in bajas],
     })

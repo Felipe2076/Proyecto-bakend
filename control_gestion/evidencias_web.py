@@ -83,10 +83,23 @@ def evidencias(request, tipo, codigo):
             from django.contrib import messages
             messages.error(request, error)
             return redirect(ficha, codigo)
-        Modelo.objects.create(**{campo: registro}, archivo=archivo,
-                              tipo=tipo_evidencia(archivo.name),
-                              descripcion=" ".join(request.POST.get("descripcion", "").split())[:200],
-                              subido_por=request.user)
+        from django.db import transaction
+        with transaction.atomic():
+            # Registro bloqueado y nuevo conteo: dos subidas simultáneas no pasan el máximo.
+            type(registro)._base_manager.select_for_update().filter(pk=registro.pk).first()
+            lleno = Modelo.objects.filter(**{campo: registro}).count() >= MAXIMO
+            if not lleno:
+                Modelo.objects.create(**{campo: registro}, archivo=archivo,
+                                      tipo=tipo_evidencia(archivo.name),
+                                      descripcion=" ".join(request.POST.get("descripcion", "").split())[:200],
+                                      subido_por=request.user)
+        if lleno:
+            error = f"Ya tiene {MAXIMO} evidencias, que es el máximo."
+            if quiere_json:
+                return JsonResponse({"error": error}, status=422)
+            from django.contrib import messages
+            messages.error(request, error)
+            return redirect(ficha, codigo)
         if not quiere_json:
             from django.contrib import messages
             messages.success(request, "Evidencia subida.")

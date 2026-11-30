@@ -228,9 +228,11 @@ def construir_panel(hoy=None, perfil=None):
         semaforo.append({**grupo, "pct_esperado": periodo_personal["pct_esperado"], "dias_ausencia": periodo_personal.get("dias_ausencia",0), **color})
     semaforo.sort(key=lambda fila: (fila["delegacion"], fila["nombre"]))
 
+    # «cantidad» alimenta el promedio diario del trimestre: solo cuenta actividades de ese trimestre.
+    del_trimestre = Q(fecha_actividad__range=(periodo["fecha_inicio"], periodo["fecha_termino"]))
     actividades_qs = actividades_base.values("delegacion_id", "delegacion__nombre").annotate(
         ultimo=Max("fecha_actividad"),
-        cantidad=Count("pk"),
+        cantidad=Count("pk", filter=del_trimestre),
     )
     actividades = {
         fila["delegacion_id"]: fila for fila in actividades_qs

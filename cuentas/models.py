@@ -252,6 +252,10 @@ class Usuario(SincronizableMixin, models.Model):
         super().save(*args, **kwargs)
         from cuentas.perfiles import sincronizar_usuario
         sincronizar_usuario(self)
+        if self.user_id:
+            # Desactivar el perfil (también desde /admin/) apaga el acceso real: login, API y admin técnico.
+            type(self.user).objects.using(self._state.db).filter(pk=self.user_id).exclude(
+                is_active=self.activo).update(is_active=self.activo)
 
 
 class ParametroSistema(models.Model):

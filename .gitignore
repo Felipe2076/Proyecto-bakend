@@ -41,3 +41,6 @@ android/local.properties
 pruebas_locales/*.sqlite3
 # Scripts con claves reales de producción: nunca al repositorio.
 despliegue/clave_prueba_*.py
+
+# caché local del grafo (graphify)
+graphify-out/

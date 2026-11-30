@@ -227,6 +227,9 @@ def actividades_diarias_view(request):
 
     from control_gestion.trimestres import opciones_trimestres, seleccionar_trimestre
     actividades_qs = ambito(queryset_actividades(), perfil)
+    if not puede_validar(perfil) and perfil.rol.codigo != "jefatura":
+        # Igual que la app: cada funcionario ve lo suyo; jefatura, delegado y administración ven al equipo.
+        actividades_qs = actividades_qs.filter(funcionario_id=perfil.funcionario_id) if perfil.funcionario_id else actividades_qs.none()
     periodo, actual = seleccionar_trimestre(request.GET.get('trimestre', ''))
     trimestres = opciones_trimestres(actividades_qs, periodo, actual)
     if periodo:
@@ -265,13 +268,6 @@ def actividades_diarias_view(request):
     contexto["puede_validar_evidencia"] = puede_validar(perfil)
     contexto["funcionario_actual_codigo"] = perfil.funcionario.codigo if perfil.funcionario_id else ""
     return render(request, "control_gestion/actividades.html", contexto)
-
-
-def _funcionarios_opciones():
-    return [
-        {"id_funcionario": item.codigo, "nombre": item.nombre, "delegacion": item.delegacion.nombre}
-        for item in Funcionario.objects.select_related("delegacion").order_by("nombre")
-    ]
 
 
 @require_safe
@@ -434,8 +430,16 @@ def compromiso_eliminar_view(request, id_compromiso):
         codigo=id_compromiso,
     )
     if request.method == "POST":
-        actual.delete()
-        messages.success(request, f"Compromiso {id_compromiso} eliminado.")
+        # Se anula, no se borra: el historial de cambios y las evidencias quedan como respaldo.
+        from django.db import transaction
+        from django.utils import timezone
+        from control_gestion.models import CambioCompromiso
+        with transaction.atomic():
+            CambioCompromiso.objects.create(compromiso=actual, autor=request.user, estado_anterior=actual.estado,
+                                            estado_nuevo="ANULADO", observacion_anterior=actual.observaciones,
+                                            observacion_nueva=actual.observaciones)
+            Compromiso.todos.filter(pk=actual.pk).update(anulado_en=timezone.now())
+        messages.success(request, f"Compromiso {id_compromiso} anulado. Su historial y evidencias se conservan.")
         return redirect("tubo_trabajo")
     return render(
         request,

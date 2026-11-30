@@ -572,7 +572,10 @@ def resumen_delegacion_view(request):
     ultimo_ingreso = max(fechas) if fechas else None
     dias_desde_ultimo = (timezone.localdate() - ultimo_ingreso).days if ultimo_ingreso else None
     total_ingresos = len(actividades)
-    promedio_diario = round(total_ingresos / periodo["dias_avance"], 2) if periodo["dias_avance"] else 0.0
+    # El promedio divide por los días del trimestre: cuenta solo las actividades de ese trimestre.
+    inicio, termino = date.fromisoformat(periodo["fecha_inicio"]), date.fromisoformat(periodo["fecha_termino"])
+    del_periodo = sum(1 for fecha in fechas if inicio <= fecha <= termino)
+    promedio_diario = round(del_periodo / periodo["dias_avance"], 2) if periodo["dias_avance"] else 0.0
     promedio_equipo = (
         round(sum(item["ponderado_total"] for item in funcionarios) / len(funcionarios), 1) if funcionarios else 0.0
     )

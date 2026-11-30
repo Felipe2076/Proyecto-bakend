@@ -12,7 +12,7 @@ def siguiente(modelo,campo,prefijo,ancho=3,minimo=0,using=None):
         fila=SecuenciaCodigo.objects.using(using).select_for_update().get(pk=fila.pk)
         patron=re.compile(rf'^{re.escape(prefijo)}(\d+)$')
         maximo=max(fila.ultimo,minimo)
-        for valor in modelo.objects.using(using).values_list(campo,flat=True):
+        for valor in modelo._base_manager.using(using).values_list(campo,flat=True):
             match=patron.fullmatch(str(valor or ''))
             if match:
                 maximo=max(maximo,int(match.group(1)))
@@ -24,7 +24,7 @@ class CodigoAutomaticoMixin:
     def save(self,*args,**kwargs):
         using=kwargs.get('using') or router.db_for_write(type(self),instance=self)
         if not self._state.adding:
-            original=type(self).objects.using(using).filter(pk=self.pk).values_list('codigo',flat=True).first()
+            original=type(self)._base_manager.using(using).filter(pk=self.pk).values_list('codigo',flat=True).first()
             if original:
                 self.codigo=original
         if not getattr(self,'codigo',None):

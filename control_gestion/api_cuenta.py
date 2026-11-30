@@ -193,12 +193,15 @@ def subir_evidencia(request, codigo):
         validar_archivo(archivo)
     except ValueError as motivo:
         return respuesta({'error': str(motivo), 'campos': {'archivo': [str(motivo)]}}, 422)
-    if compromiso.evidencias.count() >= 10:
-        return respuesta({'error': 'Este compromiso ya tiene 10 evidencias.'}, 422)
     tipo = tipo_evidencia(archivo.name)
     descripcion = ' '.join(str(request.POST.get('descripcion', '')).split())[:200]
-    evidencia = EvidenciaCompromiso.objects.create(compromiso=compromiso, archivo=archivo, tipo=tipo,
-                                                   descripcion=descripcion, subido_por=request.user)
+    with transaction.atomic():
+        # Compromiso bloqueado y nuevo conteo: dos subidas simultáneas no pasan de 10.
+        Compromiso.objects.select_for_update().filter(pk=compromiso.pk).first()
+        if compromiso.evidencias.count() >= 10:
+            return respuesta({'error': 'Este compromiso ya tiene 10 evidencias.'}, 422)
+        evidencia = EvidenciaCompromiso.objects.create(compromiso=compromiso, archivo=archivo, tipo=tipo,
+                                                       descripcion=descripcion, subido_por=request.user)
     return respuesta({'evidencia': _evidencia_json(evidencia)}, 201)
 
 

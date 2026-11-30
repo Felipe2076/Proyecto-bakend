@@ -13,6 +13,7 @@ from cuentas.servicios import nombres_delegaciones, obtener_parametros
 from cuentas.vocabulario import normalizar_canal, normalizar_delegacion, normalizar_tipo
 from core.validaciones import MENSAJE_NOMBRE, motivo_rut_invalido, rut_canonico, validar_nombre
 from requerimientos.consultas import (
+    ACTUAL,
     crear_requerimiento,
     opciones_areas,
     opciones_canales,
@@ -24,6 +25,7 @@ from requerimientos.consultas import (
 from requerimientos.models import Requerimiento
 
 logger = logging.getLogger(__name__)
+RECIENTES_ENCUESTA = 100  # filas por lista en la pantalla de encuestas
 
 ESTADOS_TICKET = list(Requerimiento.Estado.values)
 
@@ -63,7 +65,7 @@ def validar_formulario_requerimiento(post):
         "tipo_entrada": (post.get("tipo_entrada") or "").strip(),
         "area_tematica": (post.get("area_tematica") or "").strip(),
         "descripcion": (post.get("descripcion") or "").strip(),
-        "funcionario_asignado": (post.get("funcionario_asignado") or "").strip(),
+        "funcionario_asignado": "",  # siempre el delegado de la delegación (crear_requerimiento)
         "es_extranjero": (post.get("es_extranjero") or "").strip().lower(),
         "nacionalidad": " ".join((post.get("nacionalidad") or "").split())[:60],
     }
@@ -220,10 +222,15 @@ def nuevo_requerimiento_view(request):
     bloqueo = requerir_modulo(request, "requerimientos")
     if bloqueo:
         return bloqueo
+    from control_gestion.kanban import perfil_actual
+    perfil = perfil_actual(request)
+    # El ticket queda en la delegación de quien lo registra (p. ej. la ventanilla de La Pampa) y va a su delegado.
+    propia = (perfil.delegacion.nombre if perfil is not None and perfil.delegacion_id
+              and perfil.rol.codigo != "superusuario" else None)
 
     def contexto_formulario(valores, errores):
         return {
-            "delegaciones": nombres_delegaciones(),
+            "delegaciones": [propia] if propia else nombres_delegaciones(),
             "areas": opciones_areas(),
             "canales": opciones_canales(),
             "tipos": tipos_entrada(),
@@ -233,7 +240,10 @@ def nuevo_requerimiento_view(request):
         }
 
     if request.method == "POST":
-        valores, errores = validar_formulario_requerimiento(request.POST)
+        datos = request.POST.copy()
+        if propia:
+            datos["delegacion"] = propia
+        valores, errores = validar_formulario_requerimiento(datos)
         if errores:
             messages.error(
                 request,
@@ -248,11 +258,9 @@ def nuevo_requerimiento_view(request):
         )
         return redirect("lista_requerimientos")
     # Valores automáticos: RUT desde el buscador y la delegación del propio funcionario.
-    from control_gestion.kanban import perfil_actual
-    perfil = perfil_actual(request)
     inicial = {"vecino_rut": (request.GET.get("vecino_rut") or "")[:12]}
-    if perfil is not None and perfil.delegacion_id and perfil.rol.codigo != "superusuario":
-        inicial["delegacion"] = perfil.delegacion.nombre
+    if propia:
+        inicial["delegacion"] = propia
     return render(request, "requerimientos/registro.html", contexto_formulario(inicial, {}))
 
 
@@ -296,16 +304,16 @@ def detalle_requerimiento_view(request, ticket_id):
         if nuevo_estado not in ESTADOS_TICKET:
             messages.error(request, "Estado de proceso no válido.")
             return redirect("detalle_requerimiento", ticket_id=requerimiento.codigo)
-        from cuentas.servicios import funcionario_por_texto
-
-        validos = opciones_funcionarios(delegacion=requerimiento.delegacion)
-        actual = requerimiento.funcionario.nombre if requerimiento.funcionario_id else ""
-        if nuevo_funcionario and nuevo_funcionario not in validos and nuevo_funcionario != actual:
-            messages.error(request, "Elija un funcionario activo de la delegación del ticket.")
-            return redirect("detalle_requerimiento", ticket_id=requerimiento.codigo)
+        # Se elige por código (no por nombre: dos homónimos de distintas delegaciones no se confunden).
+        # «__actual__» conserva la asignación vigente, aunque sea un texto antiguo sin funcionario vinculado.
         requerimiento.estado = nuevo_estado
-        requerimiento.funcionario = funcionario_por_texto(nuevo_funcionario) if nuevo_funcionario else None
-        requerimiento.asignado_a = requerimiento.funcionario.nombre if requerimiento.funcionario else ""
+        if nuevo_funcionario != ACTUAL:
+            elegido = opciones_funcionarios(requerimiento.delegacion).filter(codigo=nuevo_funcionario).first()
+            if nuevo_funcionario and elegido is None:
+                messages.error(request, "Elija un funcionario activo de la delegación del ticket.")
+                return redirect("detalle_requerimiento", ticket_id=requerimiento.codigo)
+            requerimiento.funcionario = elegido
+            requerimiento.asignado_a = elegido.nombre if elegido else ""
         # La fecha de ingreso no se edita: el plazo del SLA se mide desde el ingreso real.
         requerimiento.save(update_fields=['estado', 'asignado_a', 'funcionario'])
         asignado = requerimiento.asignado_a or "sin asignar"
@@ -317,7 +325,9 @@ def detalle_requerimiento_view(request, ticket_id):
         "ticket": ticket,
         "ficha_tecnica": requerimiento,
         "estados_validos": ESTADOS_TICKET,
-        "funcionarios": opciones_funcionarios(ticket.get("funcionario_asignado"), requerimiento.delegacion),
+        "funcionarios": opciones_funcionarios(requerimiento.delegacion).exclude(pk=requerimiento.funcionario_id),
+        "asignacion_actual": ticket.get("funcionario_asignado"),
+        "ACTUAL": ACTUAL,
         "enlace_vecinal": enlace_encuesta(request, requerimiento) if (
             requerimiento.estado == Requerimiento.Estado.RESUELTO
             and requerimiento.evaluacion_satisfaccion is None
@@ -339,23 +349,20 @@ def encuestas_view(request):
     perfil, error = perfil_acceso(request, 'encuestas')
     if error is not None:
         return error
-    requerimientos = _tickets_con_semaforo(tickets_visibles(perfil).filter(estado=Requerimiento.Estado.RESUELTO))
-    resueltos = [item for item in requerimientos if item.get("estado_proceso") == "Resuelto"]
-    con_nota = [item for item in resueltos if item.get("evaluacion_satisfaccion")]
-    pendientes = [item for item in resueltos if not item.get("evaluacion_satisfaccion")]
-    promedio = (
-        round(sum(int(item.get("evaluacion_satisfaccion") or 0) for item in con_nota) / len(con_nota), 1)
-        if con_nota
-        else 0.0
-    )
+    from django.db.models import Avg
+    # Cifras en la base; en pantalla solo los más recientes (el historial completo crece sin límite).
+    resueltos = tickets_visibles(perfil).filter(estado=Requerimiento.Estado.RESUELTO).order_by("-fecha_ingreso", "-codigo")
+    con_nota_qs = resueltos.filter(evaluacion_satisfaccion__isnull=False).exclude(evaluacion_satisfaccion=0)
+    pendientes_qs = resueltos.exclude(pk__in=con_nota_qs.values("pk"))
+    promedio = con_nota_qs.aggregate(p=Avg("evaluacion_satisfaccion"))["p"]
+    total_con_nota, total_pendientes = con_nota_qs.count(), pendientes_qs.count()
     contexto = {
-        "resueltos": resueltos,
-        "con_nota": con_nota,
-        "pendientes": pendientes,
-        "promedio": promedio,
-        "total_resueltos": len(resueltos),
-        "total_con_nota": len(con_nota),
-        "total_pendientes": len(pendientes),
+        "con_nota": _tickets_con_semaforo(con_nota_qs[:RECIENTES_ENCUESTA]),
+        "pendientes": _tickets_con_semaforo(pendientes_qs[:RECIENTES_ENCUESTA]),
+        "promedio": round(promedio, 1) if promedio else 0.0,
+        "total_resueltos": total_con_nota + total_pendientes,
+        "total_con_nota": total_con_nota,
+        "total_pendientes": total_pendientes,
         "encuesta_habilitada": obtener_parametros().get("encuesta_habilitada", True),
     }
     return render(request, "requerimientos/encuestas.html", contexto)

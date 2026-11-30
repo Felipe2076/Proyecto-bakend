@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Eliminar {{ compromiso.id_compromiso }} | SIGED{% endblock %}
+{% block title %}Anular {{ compromiso.id_compromiso }} | SIGED{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -8,14 +8,14 @@
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm rounded-4">
                 <div class="card-body p-4">
-                    <h2 class="h4 fw-bold text-danger">Eliminar compromiso</h2>
-                    <p>¿Confirma eliminar <strong>{{ compromiso.id_compromiso }}</strong>?</p>
+                    <h2 class="h4 fw-bold text-danger">Anular compromiso</h2>
+                    <p>¿Confirma anular <strong>{{ compromiso.id_compromiso }}</strong>? Deja de aparecer en el tubo y en los indicadores; su historial y sus evidencias se conservan.</p>
                     <p class="bg-body-tertiary border rounded-3 p-3">{{ compromiso.descripcion }}</p>
                     <p class="small text-muted">Vecino: {{ compromiso.vecino }} · {{ compromiso.delegacion }}</p>
                     <form method="post" class="d-flex gap-2">
                         {% csrf_token %}
                         <a class="btn btn-outline-secondary" href="{% url 'tubo_trabajo' %}">Cancelar</a>
-                        <button class="btn btn-danger" type="submit">Sí, eliminar</button>
+                        <button class="btn btn-danger" type="submit">Sí, anular</button>
                     </form>
                 </div>
             </div>
