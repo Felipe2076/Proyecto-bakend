@@ -36,13 +36,13 @@ class AutomatizacionTests(MovilTests):
     def test_autocompletar_vecino_por_rut(self):
         Vecino.objects.create(nombre='María José González', rut='33500001-3', telefono='+56 9 1234 5678', delegacion=self.centro)
         self.entrar(self.fun)
-        d = self.client.get(reverse('vecino_por_rut'), {'rut': '33.500.001-3'}, secure=True).json()
+        d = self.client.post(reverse('vecino_por_rut'), {'rut': '33.500.001-3'}, secure=True).json()
         self.assertTrue(d['encontrado'])
         self.assertEqual(d['vecino']['telefono'], '+56 9 1234 5678')
-        self.assertFalse(self.client.get(reverse('vecino_por_rut'), {'rut': '33.500.001-4'}, secure=True).json()['valido'])
+        self.assertFalse(self.client.post(reverse('vecino_por_rut'), {'rut': '33.500.001-4'}, secure=True).json()['valido'])
         # Un vecino de otra delegación no se revela.
         Vecino.objects.create(nombre='Otro Rural', rut='33500002-1', delegacion=self.rural)
-        self.assertFalse(self.client.get(reverse('vecino_por_rut'), {'rut': '33500002-1'}, secure=True).json()['encontrado'])
+        self.assertFalse(self.client.post(reverse('vecino_por_rut'), {'rut': '33500002-1'}, secure=True).json()['encontrado'])
 
     def test_aviso_automatico_de_compromiso_vencido(self):
         Compromiso.objects.filter(pk=self.tubo.pk).update(fecha_compromiso=timezone.localdate() - timedelta(days=3))

@@ -47,6 +47,9 @@ echo "  Los ${#EXISTENTES[@]} archivos coinciden con la base (SHA-256)."
 [ "${SOLO_REVISAR:-0}" = "1" ] && { echo; echo "SOLO_REVISAR=1: terminado, sin cambios."; exit 0; }
 
 paso "3/8 Respaldos en $R"
+# Disco de 8 GB: sin 1 GB libre el volcado o la imagen pueden quedar a medias.
+LIBRE_MB="$(df -Pm / | awk 'NR==2{print $4}')"
+[ "$LIBRE_MB" -ge 1024 ] || alto "Solo quedan ${LIBRE_MB} MB libres en disco: libere espacio antes de desplegar."
 mkdir -p "$R"
 (cd "$SRC" && tar -czf "$R/archivos.tgz" "${EXISTENTES[@]}")
 : > "$R/solo_nuevos.txt"
@@ -57,11 +60,12 @@ done
 cp "$PAQUETE/nuevos.tgz" "$R/nuevos.tgz"; cp "$PAQUETE/base.sha" "$R/base.sha"
 sudo docker tag "$IMG_ACTUAL" "siged-app:respaldo-cambios-$FECHA"
 echo "  Imagen respaldada como siged-app:respaldo-cambios-$FECHA (la etiqueta original no se toca)"
-dc exec -T db sh -c 'MYSQL_PWD="${MYSQL_PASSWORD:-}" mysqldump --single-transaction --routines --no-tablespaces -u"${MYSQL_USER:-root}" "${MYSQL_DATABASE}"' 2>/dev/null | gzip > "$R/mysql.sql.gz" || true
-# grep -c dentro de $(...): "head" cierra la tubería antes de tiempo y con pipefail un grep -q directo falla en volcados grandes.
-if [ "$(gzip -dc "$R/mysql.sql.gz" 2>/dev/null | head -c 3000 | grep -c 'MySQL dump')" -ge 1 ] && [ "$(stat -c %s "$R/mysql.sql.gz")" -gt 500 ]; then echo "  MySQL: $(du -h "$R/mysql.sql.gz" | cut -f1)"
+VOLCADO_OK=1
+dc exec -T db sh -c 'MYSQL_PWD="${MYSQL_PASSWORD:-}" mysqldump --single-transaction --routines --no-tablespaces -u"${MYSQL_USER:-root}" "${MYSQL_DATABASE}"' 2>/dev/null | gzip > "$R/mysql.sql.gz" || VOLCADO_OK=0
+# Completo = mysqldump terminó bien y la última línea es «-- Dump completed» (un volcado cortado no la tiene).
+if [ "$VOLCADO_OK" = 1 ] && gzip -dc "$R/mysql.sql.gz" 2>/dev/null | tail -n 1 | grep -q '^-- Dump completed'; then echo "  MySQL: $(du -h "$R/mysql.sql.gz" | cut -f1)"
 elif [ "${SIN_RESPALDO_BD:-0}" = "1" ]; then echo "  Aviso: sin volcado de MySQL (SIN_RESPALDO_BD=1)"
-else alto "El volcado de MySQL salió vacío. No se cambió nada del código."; fi
+else alto "El volcado de MySQL salió vacío o incompleto. No se cambió nada del código."; fi
 # Archivos privados (evidencias y fotos de perfil): no están en MySQL, se respaldan aparte.
 if dc exec -T app sh -c 'cd "${SIGED_MEDIA_ROOT:-/app/media}" 2>/dev/null && tar -czf - .' > "$R/archivos-privados.tgz" 2>/dev/null    && [ "$(stat -c %s "$R/archivos-privados.tgz")" -gt 20 ]; then echo "  Archivos privados: $(du -h "$R/archivos-privados.tgz" | cut -f1)"
 else echo "  Aviso: no se pudo respaldar la carpeta de evidencias/fotos (revise SIGED_MEDIA_ROOT)."; fi
@@ -88,6 +92,10 @@ sudo docker build -f "$R/Dockerfile.cambios" -t "$NUEVA" "$R/ctx" || volver
 dc run --rm --no-deps app python manage.py check || volver
 dc run --rm --no-deps app python manage.py makemigrations --check --dry-run || volver
 if [ -f "$PAQUETE/migrar.txt" ]; then
+    # Aquí solo se ejecuta el SQL (sqlmigrate) y luego se registra con --fake: un RunPython nunca correría.
+    if tar -xzOf "$PAQUETE/nuevos.tgz" --wildcards '*/migrations/*.py' 2>/dev/null | grep -q 'RunPython'; then
+        echo "  Hay una migración con RunPython: este script no la ejecutaría. Aplíquela a mano." >&2; volver
+    fi
     echo "  Plan de migraciones (Django):"
     PLAN="$(dc run --rm --no-deps app python manage.py migrate --plan 2>&1 | grep -E '^[a-z_]+\.[0-9]{4}_' | sort || true)"
     ESPERADO="$(sort "$PAQUETE/migrar.txt")"
@@ -142,7 +150,20 @@ if [ "$FALLO" = 0 ] && [ "${PIN_ENV:-1}" = "1" ]; then
 fi
 
 paso "8/8 Resultado"
-if [ "$FALLO" = 0 ]; then echo "  Desplegado y verificado."; else echo "  Verificaciones fallidas: revierta con el comando de abajo."; fi
+if [ "$FALLO" != 0 ]; then
+    echo "  Verificaciones fallidas: vuelvo automáticamente a la versión anterior." >&2
+    bash "$(dirname "$0")/revertir-cambios-docker.sh" "$R" || echo "  La reversión automática falló: revierta a mano con el comando de abajo." >&2
+    echo "Respaldo: $R   Revertir: bash $(dirname "$0")/revertir-cambios-docker.sh $R" >&2
+    exit 1
+fi
+echo "  Desplegado y verificado."
+# Cada despliegue deja una imagen: se conservan las 5 más nuevas (y la que está en uso) para no llenar el disco de 8 GB.
+for img in $(sudo docker images siged-app --format '{{.Tag}}' | grep -E '^[a-z-]+-[0-9]{8}-[0-9]{6}$' \
+             | awk '{print substr($0, length($0)-14) " " $0}' | sort -r | awk 'NR>10{print $2}'); do
+    [ "siged-app:$img" = "$NUEVA" ] || [ "siged-app:$img" = "$IMG_ACTUAL" ] || sudo docker rmi "siged-app:$img" >/dev/null 2>&1 || true
+done
+sudo docker image prune -f >/dev/null 2>&1 || true
+echo "  Disco libre: $(df -Ph / | awk 'NR==2{print $4}')"
 cat <<EOF
 
 Respaldo: $R

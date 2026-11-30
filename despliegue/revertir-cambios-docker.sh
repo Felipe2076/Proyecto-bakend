@@ -24,7 +24,8 @@ fi
 echo "==> Restaurando archivos de source/"
 tar -xzf "$R/archivos.tgz" -C "$DD/source"
 while IFS= read -r f; do [ -n "$f" ] && rm -f "$DD/source/$f"; done < "$R/solo_nuevos.txt"
-if [ -f "$R/env.bak" ]; then cp -p "$R/env.bak" "$DD/.env"; echo "==> .env restaurado (APP_IMAGE vuelve a la imagen anterior)"; fi
+# Solo la línea APP_IMAGE: copiar el .env entero borraría ajustes posteriores (p. ej. SIGED_PROXY_CONFIABLE).
+sed -i "s|^APP_IMAGE=.*|APP_IMAGE=$IMG_ACTUAL|" "$DD/.env"; echo "==> .env: APP_IMAGE vuelve a $IMG_ACTUAL (el resto del .env no se toca)"
 echo "==> Volviendo a la imagen anterior: $IMG_ACTUAL"
 dc up -d --no-deps --wait --wait-timeout 120 app
 sleep 5

@@ -166,7 +166,10 @@
             if (valor.replace(/[^0-9kK]/g, '').length < 8 || valor === ultimo) return;
             ultimo = valor;
             try {
-                const r = await fetch(`${url}?rut=${encodeURIComponent(valor)}`, {headers: {Accept: 'application/json'}});
+                const token = rut.form?.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+                const r = await fetch(url, {method: 'POST', credentials: 'same-origin',  // POST: el RUT no viaja en la dirección
+                    headers: {Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': token},
+                    body: `rut=${encodeURIComponent(valor)}`});
                 if (!r.ok) return;
                 const d = await r.json();
                 if (!d.valido) { aviso.innerHTML = ''; return; }

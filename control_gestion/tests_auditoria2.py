@@ -89,6 +89,25 @@ class AuditoriaPuntos10a18Tests(TestCase):
         self.assertEqual(corte, filas[0].pk)  # hay más: el próximo «desde» sigue desde la última enviada
         self.assertIsNone(_tramo(Funcionario.objects.all(), 'pk', 1000)[1])
 
+    def test_mover_sin_estado_anterior_se_rechaza(self):
+        c = Compromiso.objects.create(descripcion='Compromiso concurrencia', vecino=self.vecino, delegacion=self.centro,
+                                      funcionario=self.funcionario.funcionario, estado='PENDIENTE',
+                                      fecha_compromiso=timezone.localdate() + timedelta(days=3))
+        self.entrar(self.admin)
+        r = self.client.post('/control/tubo-trabajo/', {'id_compromiso': c.codigo, 'estado': 'REALIZADO'},
+                             HTTP_ACCEPT='application/json')
+        self.assertEqual(r.status_code, 409)
+        c.refresh_from_db()
+        self.assertEqual(c.estado, 'PENDIENTE')
+
+    def test_evidencia_desde_el_admin_respeta_la_regla_unica(self):
+        from django.contrib.auth.models import Permission, User
+        tecnico = User.objects.create_user('tecnico-auditoria', password='x', is_staff=True)
+        tecnico.user_permissions.add(Permission.objects.get(codename='view_actividad'))
+        self.client.force_login(tecnico)  # cuenta técnica sin perfil municipal
+        r = self.client.get('/admin/actividad-evidencia/ACT-001/')
+        self.assertEqual(r.status_code, 302)
+
     def test_desactivar_el_perfil_apaga_el_acceso(self):
         self.funcionario.estado = EstadoRegistro.INACTIVO
         self.funcionario.save()

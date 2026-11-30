@@ -39,7 +39,7 @@ def _mover_atencion(request, perfil, codigo, nuevo, anterior, destino):
         if atencion is None:
             return respuesta(request, 'La atención no está disponible.', destino, 404)
         actual = ESTADO_ATENCION_EN_TUBO.get(atencion.estado, 'PENDIENTE')
-        if anterior is not None and anterior != actual:
+        if anterior != actual:  # sin estado anterior no se sabe si otra persona lo cambió: se rechaza
             return respuesta(request, 'Otra persona cambió esta atención. Recargue la página.', destino, 409)
         if nuevo != actual:
             atencion.estado = ATENCION_DESDE_TUBO[nuevo]
@@ -64,7 +64,7 @@ def mover_compromiso(request, perfil, ruta_vista='tubo_trabajo'):
         compromiso = en_alcance(Compromiso.objects.select_for_update(), perfil).filter(codigo=codigo).first()
         if compromiso is None:
             return respuesta(request, 'El compromiso no está disponible.', destino, 404)
-        if anterior is not None and anterior != compromiso.estado:
+        if anterior != compromiso.estado:  # sin estado anterior no se sabe si otra persona lo cambió: se rechaza
             return respuesta(request, 'Otra persona cambió este compromiso. Recargue la página.', destino, 409)
         if nuevo != compromiso.estado:
             CambioCompromiso.objects.create(

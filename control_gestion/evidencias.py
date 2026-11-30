@@ -80,13 +80,11 @@ def validar_archivo(archivo):
 @require_safe
 def ver_evidencia(request, codigo):
     from cuentas.alcance import en_alcance, perfil_acceso
-    if request.user.is_authenticated and request.user.is_staff and request.user.has_perm('control_gestion.view_actividad'):
-        qs = Actividad.objects.all()
-    else:
-        perfil, error = perfil_acceso(request, 'actividades')
-        if error is not None:
-            return error
-        qs = en_alcance(Actividad.objects.all(), perfil)
+    # También desde el admin técnico: la regla única (solo el superusuario ve todas las delegaciones).
+    perfil, error = perfil_acceso(request, 'actividades')
+    if error is not None:
+        return error
+    qs = en_alcance(Actividad.objects.all(), perfil)
     actividad = get_object_or_404(qs, codigo=codigo)
     if not actividad.evidencia_archivo:
         raise Http404("Esta actividad no tiene un archivo adjunto.")

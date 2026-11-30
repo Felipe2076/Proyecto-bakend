@@ -10,7 +10,7 @@ import re
 from django.http import JsonResponse
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from control_gestion.consultas import queryset_compromisos
 from cuentas.alcance import en_alcance, perfil_actual
@@ -35,7 +35,7 @@ def _fuentes(perfil, user):
                         ["nombre", "rut", "telefono", "correo", "direccion"],
                         lambda v: {"texto": v.nombre_mostrado + (" · Extranjero/a" if v.es_extranjero else ""),
                                    "detalle": " · ".join(x for x in (v.rut or "", v.nacionalidad or "", v.telefono, v.direccion) if x),
-                                   "url": reverse("nuevo_requerimiento") + f"?vecino_rut={v.rut or ''}",
+                                   "url": reverse("nuevo_requerimiento") + f"?vecino={v.pk}",
                                    "ficha": reverse("ficha_vecino", args=[v.pk])}, "nombre"))
     if user.has_perm("control_gestion.view_organizacioncomunitaria"):
         fuentes.append(("organizaciones", "Organizaciones", "buildings",
@@ -96,7 +96,7 @@ def sugerencias(request):
 
 
 @never_cache
-@require_GET
+@require_POST
 def vecino_por_rut(request):
     """Datos del vecino ya registrado, para completar solo el formulario al escribir su RUT."""
     from core.validaciones import normalizar_rut, validar_rut
@@ -104,7 +104,7 @@ def vecino_por_rut(request):
     perfil = perfil_actual(request)
     if perfil is None or not puede_ver(perfil, "requerimientos"):
         return JsonResponse({"error": "Sin acceso."}, status=403)
-    rut = (request.GET.get("rut") or "").strip()
+    rut = (request.POST.get("rut") or "").strip()  # por POST: el RUT no queda en la dirección ni en los registros de Apache
     if not validar_rut(rut):
         return JsonResponse({"encontrado": False, "valido": False})
     normal = normalizar_rut(rut)
@@ -174,7 +174,7 @@ def ficha_vecino(request, pk):
                    "correo": vecino.correo, "direccion": vecino.direccion, "territorio": vecino.territorio,
                    "delegacion": vecino.delegacion.nombre if vecino.delegacion else "", "extranjero": vecino.es_extranjero,
                    "nacionalidad": nacionalidad,
-                   "nuevo_ticket": reverse("nuevo_requerimiento") + (f"?vecino_rut={vecino.rut}" if vecino.rut else "")},
+                   "nuevo_ticket": reverse("nuevo_requerimiento") + f"?vecino={vecino.pk}"},
         "fases": ["Ingresado", "Pendiente", "En proceso", "Realizado"],
         "actividades": actividades, "tickets": tickets,
     })

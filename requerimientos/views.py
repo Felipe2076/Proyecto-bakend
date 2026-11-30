@@ -260,7 +260,12 @@ def nuevo_requerimiento_view(request):
         )
         return redirect("lista_requerimientos")
     # Valores automáticos: RUT desde el buscador y la delegación del propio funcionario.
-    inicial = {"vecino_rut": (request.GET.get("vecino_rut") or "")[:12]}
+    inicial = {"vecino_rut": ""}
+    if (request.GET.get("vecino") or "").isdigit():  # desde el buscador llega el vecino, nunca su RUT en la dirección
+        from cuentas.alcance import en_alcance
+        from requerimientos.models import Vecino
+        vecino = en_alcance(Vecino.objects.all(), perfil).filter(pk=int(request.GET["vecino"])).first() if perfil else None
+        inicial["vecino_rut"] = (vecino.rut or "") if vecino else ""
     if propia:
         inicial["delegacion"] = propia
     return render(request, "requerimientos/registro.html", contexto_formulario(inicial, {}))

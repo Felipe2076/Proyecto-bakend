@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sesionVencida() {
-        api.token = ""; sesion = null; trabajo = null; vault.clearSession()
+        api.token = ""; sesion = null; trabajo = null; vault.clearSession(); File(cacheDir, "compartir").deleteRecursively()
         pantallaLogin("Su sesión terminó. Ingrese nuevamente.")
     }
 
@@ -869,7 +869,7 @@ class MainActivity : ComponentActivity() {
         ui.entrada((0 until cuerpo.childCount).map { cuerpo.getChildAt(it) }, 100)
     }
 
-    private fun sesionVencidaSinMensaje() { api.token = ""; sesion = null; trabajo = null; fotoPerfil = null; vault.clearSession(); pantallaLogin() }
+    private fun sesionVencidaSinMensaje() { api.token = ""; sesion = null; trabajo = null; fotoPerfil = null; vault.clearSession(); File(cacheDir, "compartir").deleteRecursively(); pantallaLogin() }
 
     // ------------------------------------------------------------------ archivos y evidencias
     private fun pedirFoto(destino: String) {
