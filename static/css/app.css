@@ -201,6 +201,8 @@
 .asistente__cab { display: flex; align-items: center; gap: .7rem; padding: .85rem 1rem; border-bottom: 1px solid var(--ls-gris-100); }
 .asistente__cab div { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
 .asistente__cab small { color: var(--ls-texto-suave); font-size: .76rem; }
+.asistente__nueva { border: 0; background: transparent; color: var(--ls-texto-suave); width: 2rem; height: 2rem; border-radius: 8px; display: inline-grid; place-items: center; }
+.asistente__nueva:hover, .asistente__nueva:focus-visible { background: var(--ls-gris-100); color: inherit; }
 .asistente__icono { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--ls-rojo-50); color: var(--ls-rojo); }
 .asistente__mensajes { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .6rem; background: var(--ls-gris-25); }
 .asistente__msg { max-width: 88%; padding: .6rem .8rem; border-radius: 14px; font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
