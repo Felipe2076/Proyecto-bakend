@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from control_gestion.models import CambioCompromiso, Compromiso, EventoAgenda
-from control_gestion.reportes import ambito, perfil_acceso
+from cuentas.alcance import en_alcance, perfil_acceso
 
 
 def respuesta(request, mensaje, destino, status=200):
@@ -35,7 +35,7 @@ def _mover_atencion(request, perfil, codigo, nuevo, anterior, destino):
     except (IndexError, ValueError):
         return respuesta(request, 'La atención no está disponible.', destino, 404)
     with transaction.atomic():
-        atencion = ambito(Atencion.objects.select_for_update(), perfil).filter(pk=pk).first()
+        atencion = en_alcance(Atencion.objects.select_for_update(), perfil).filter(pk=pk).first()
         if atencion is None:
             return respuesta(request, 'La atención no está disponible.', destino, 404)
         actual = ESTADO_ATENCION_EN_TUBO.get(atencion.estado, 'PENDIENTE')
@@ -61,7 +61,7 @@ def mover_compromiso(request, perfil, ruta_vista='tubo_trabajo'):
     if codigo.upper().startswith('ATN-'):
         return _mover_atencion(request, perfil, codigo.upper(), nuevo, anterior, destino)
     with transaction.atomic():
-        compromiso = ambito(Compromiso.objects.select_for_update(), perfil).filter(codigo=codigo).first()
+        compromiso = en_alcance(Compromiso.objects.select_for_update(), perfil).filter(codigo=codigo).first()
         if compromiso is None:
             return respuesta(request, 'El compromiso no está disponible.', destino, 404)
         if anterior is not None and anterior != compromiso.estado:
@@ -105,7 +105,7 @@ def mover_agenda(request, origen, codigo):
     else:
         return respuesta(request, 'Solo se pueden reprogramar eventos y compromisos.', destino_original, 422)
     with transaction.atomic():
-        registro = ambito(modelo.objects.select_for_update(), perfil).filter(codigo=codigo).first()
+        registro = en_alcance(modelo.objects.select_for_update(), perfil).filter(codigo=codigo).first()
         if registro is None:
             return respuesta(request, 'El registro no está disponible.', destino_original, 404)
         if getattr(registro, campo) != anterior:

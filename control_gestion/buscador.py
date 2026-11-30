@@ -13,19 +13,14 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from control_gestion.consultas import queryset_compromisos
-from control_gestion.kanban import perfil_actual, tickets_visibles
+from cuentas.alcance import en_alcance, perfil_actual
+from requerimientos.consultas import tickets_visibles
 from control_gestion.models import OrganizacionComunitaria
 from core.busqueda import buscar, normalizar
 from cuentas.auth import puede_ver
 from requerimientos.models import Vecino
 
 POR_GRUPO = 5
-
-
-def _en_alcance(qs, perfil):
-    if perfil.rol.codigo == "superusuario":
-        return qs
-    return qs.filter(delegacion_id=perfil.delegacion_id) if perfil.delegacion_id else qs.none()
 
 
 def _fuentes(perfil, user):
@@ -36,7 +31,7 @@ def _fuentes(perfil, user):
                         ["codigo", "descripcion", "vecino__nombre", "vecino__rut"],
                         lambda t: {"texto": f"{t.codigo} · {t.vecino.nombre_mostrado}", "detalle": f"{t.get_estado_display()} · {t.descripcion[:70]}",
                                    "url": reverse("detalle_requerimiento", args=[t.codigo])}, "vecino__nombre"))
-        fuentes.append(("vecinos", "Vecinos", "person", _en_alcance(Vecino.objects.all(), perfil),
+        fuentes.append(("vecinos", "Vecinos", "person", en_alcance(Vecino.objects.all(), perfil),
                         ["nombre", "rut", "telefono", "correo", "direccion"],
                         lambda v: {"texto": v.nombre_mostrado + (" · Extranjero/a" if v.es_extranjero else ""),
                                    "detalle": " · ".join(x for x in (v.rut or "", v.nacionalidad or "", v.telefono, v.direccion) if x),
@@ -44,12 +39,12 @@ def _fuentes(perfil, user):
                                    "ficha": reverse("ficha_vecino", args=[v.pk])}, "nombre"))
     if user.has_perm("control_gestion.view_organizacioncomunitaria"):
         fuentes.append(("organizaciones", "Organizaciones", "buildings",
-                        _en_alcance(OrganizacionComunitaria.objects.filter(activa=True), perfil),
+                        en_alcance(OrganizacionComunitaria.objects.filter(activa=True), perfil),
                         ["codigo", "nombre", "territorio", "presidente_nombre", "presidente_rut"],
                         lambda o: {"texto": o.nombre, "detalle": " · ".join(x for x in (o.codigo, o.territorio) if x),
                                    "url": reverse("mant_organizaciones_editar", args=[o.pk])}, "nombre"))
     if puede_ver(perfil, "compromisos"):
-        fuentes.append(("compromisos", "Compromisos", "kanban", _en_alcance(queryset_compromisos(), perfil),
+        fuentes.append(("compromisos", "Compromisos", "kanban", en_alcance(queryset_compromisos(), perfil),
                         ["codigo", "descripcion", "vecino__nombre", "funcionario__nombre"],
                         lambda c: {"texto": f"{c.codigo} · {c.descripcion[:60]}", "detalle": f"{c.funcionario.nombre} · plazo {c.fecha_compromiso:%d/%m/%Y}",
                                    "url": reverse("compromiso_detalle", args=[c.codigo])}, "descripcion"))
@@ -113,7 +108,7 @@ def vecino_por_rut(request):
     if not validar_rut(rut):
         return JsonResponse({"encontrado": False, "valido": False})
     normal = normalizar_rut(rut)
-    vecino = (_en_alcance(Vecino.objects.all(), perfil).filter(rut=normal).first()
+    vecino = (en_alcance(Vecino.objects.all(), perfil).filter(rut=normal).first()
               or Vecino.objects.filter(rut=normal, delegacion__isnull=True).first())
     if vecino is None:
         return JsonResponse({"encontrado": False, "valido": True})
@@ -149,13 +144,13 @@ def ficha_vecino(request, pk):
     perfil = perfil_actual(request)
     if perfil is None or not puede_ver(perfil, "requerimientos"):
         return JsonResponse({"error": "Sin acceso."}, status=403)
-    vecino = _en_alcance(Vecino.objects.select_related("delegacion"), perfil).filter(pk=pk).first()
+    vecino = en_alcance(Vecino.objects.select_related("delegacion"), perfil).filter(pk=pk).first()
     if vecino is None:
         return JsonResponse({"error": "No encontrado."}, status=404)
     hoy = timezone.localdate()
     actividades = []
     if puede_ver(perfil, "compromisos"):
-        for c in _en_alcance(queryset_compromisos(), perfil).filter(vecino=vecino).order_by("-fecha_ingreso")[:20]:
+        for c in en_alcance(queryset_compromisos(), perfil).filter(vecino=vecino).order_by("-fecha_ingreso")[:20]:
             fase = FASES.index(c.estado) if c.estado in FASES else 0
             actividades.append({
                 "codigo": c.codigo, "descripcion": c.descripcion, "funcionario": c.funcionario.nombre,

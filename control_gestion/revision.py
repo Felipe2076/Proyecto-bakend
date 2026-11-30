@@ -5,19 +5,16 @@ from django.utils import timezone
 from control_gestion.models import Actividad, ItemFuncionario, RevisionActividad
 from cuentas.models import Funcionario
 from control_gestion.evidencias import es_cargo_delegado, puede_validar, validar_archivo
+from cuentas.alcance import en_alcance
 
 class ErrorRevision(ValueError):
     def __init__(self,mensaje,status=422):
         super().__init__(mensaje);self.status=status
 
-def alcance(qs,perfil,propio=False):
-    if propio:return qs.filter(funcionario_id=perfil.funcionario_id) if perfil.funcionario_id else qs.none()
-    return qs if perfil.rol.codigo=='superusuario' else qs.filter(delegacion_id=perfil.delegacion_id) if perfil.delegacion_id else qs.none()
-
 @transaction.atomic
 def revisar(perfil,codigo,decision,comentario,version):
     if not puede_validar(perfil):raise ErrorRevision('No tiene permiso de verificador.',403)
-    previo=alcance(Actividad.objects.all(),perfil).filter(codigo=codigo).first()
+    previo=en_alcance(Actividad.objects.all(),perfil).filter(codigo=codigo).first()
     if not previo:raise ErrorRevision('Actividad no encontrada.',404)
     Funcionario.objects.select_for_update().get(pk=previo.funcionario_id)
     a=Actividad.objects.select_for_update().select_related('funcionario__cargo').get(pk=previo.pk)

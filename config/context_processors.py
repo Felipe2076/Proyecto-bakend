@@ -18,7 +18,7 @@ def _enlace_seguro(enlace):
 
 def _tickets_criticos(perfil):
     """Tickets abiertos que superaron el plazo de alerta, solo de la delegación visible."""
-    from control_gestion.kanban import tickets_visibles
+    from requerimientos.consultas import tickets_visibles
     from cuentas.servicios import obtener_parametros
 
     if perfil is None:

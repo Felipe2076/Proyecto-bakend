@@ -24,6 +24,12 @@ def para_indicadores(qs):
     return qs
 
 
+def tickets_visibles(perfil):
+    """Tickets que el perfil puede ver (su delegación; el superusuario, todos)."""
+    from cuentas.alcance import en_alcance
+    return en_alcance(queryset_requerimientos(), perfil)
+
+
 def queryset_requerimientos():
     return Requerimiento.objects.select_related(
         "vecino", "delegacion", "canal_ingreso", "tipo_gestion", "area", "funcionario"

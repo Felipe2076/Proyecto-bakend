@@ -67,6 +67,15 @@ class LoginYTokensTests(TestCase):
         anular_tokens_api(self.cuenta.user)  # lo que hace el cambio de clave
         self.assertEqual(api.post('/api/v2/token/refresh/', {'refresh': nuevo['refresh']}, format='json').status_code, 401)
 
+    def test_regla_unica_de_alcance(self):
+        from cuentas.alcance import en_alcance
+        from cuentas.models import Funcionario
+        otra, _ = Delegacion.objects.get_or_create(nombre='Otra (prueba auditoría)')
+        qs = Funcionario.objects.filter(pk=self.cuenta.funcionario_id)
+        self.assertEqual(list(en_alcance(qs, self.cuenta)), [self.cuenta.funcionario])
+        self.cuenta.delegacion = otra  # mismo perfil en otra delegación: ya no ve la fila
+        self.assertEqual(list(en_alcance(qs, self.cuenta)), [])  # «propio» lo cubre tests_auditoria2 (actividades)
+
     def test_verificar_codigo_movil_tiene_cuota(self):
         api = APIClient()
         respuestas = [api.post('/api/v1/recuperar/verificar/', {'correo': 'auditoria@example.test', 'codigo': '000000'},

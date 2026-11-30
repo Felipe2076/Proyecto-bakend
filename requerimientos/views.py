@@ -1,12 +1,10 @@
 import logging
 import re
-from datetime import timedelta
 
 import requests
 from django.contrib import messages
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 
 from cuentas.auth import requerir_modulo
 from cuentas.servicios import nombres_delegaciones, obtener_parametros
@@ -222,7 +220,7 @@ def nuevo_requerimiento_view(request):
     bloqueo = requerir_modulo(request, "requerimientos")
     if bloqueo:
         return bloqueo
-    from control_gestion.kanban import perfil_actual
+    from cuentas.alcance import perfil_actual
     perfil = perfil_actual(request)
     # El ticket queda en la delegación de quien lo registra (p. ej. la ventanilla de La Pampa) y va a su delegado.
     propia = (perfil.delegacion.nombre if perfil is not None and perfil.delegacion_id
@@ -265,8 +263,8 @@ def nuevo_requerimiento_view(request):
 
 
 def detalle_requerimiento_view(request, ticket_id):
-    from control_gestion.kanban import tickets_visibles
-    from control_gestion.reportes import perfil_acceso
+    from requerimientos.consultas import tickets_visibles
+    from cuentas.alcance import perfil_acceso
     from requerimientos.encuesta_vecinal import enlace_encuesta, guardar_respuesta
     perfil, error = perfil_acceso(request, 'requerimientos')
     if error is not None:
@@ -344,8 +342,8 @@ def encuestas_view(request):
     bloqueo = requerir_modulo(request, "encuestas")
     if bloqueo:
         return bloqueo
-    from control_gestion.kanban import tickets_visibles
-    from control_gestion.reportes import perfil_acceso
+    from requerimientos.consultas import tickets_visibles
+    from cuentas.alcance import perfil_acceso
     perfil, error = perfil_acceso(request, 'encuestas')
     if error is not None:
         return error

@@ -2,15 +2,16 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404,render,redirect
 from django.views.decorators.http import require_http_methods
 from control_gestion.models import Actividad
-from control_gestion.reportes import perfil_acceso
+from cuentas.alcance import perfil_acceso
 from control_gestion.evidencias import puede_validar
-from control_gestion.revision import alcance,revisar,corregir,ErrorRevision
+from control_gestion.revision import revisar, corregir, ErrorRevision
+from cuentas.alcance import en_alcance
 
 @require_http_methods(['GET','POST'])
 def revision_web(request,codigo):
     p,error=perfil_acceso(request,'actividades')
     if error is not None:return error
-    a=get_object_or_404(alcance(Actividad.objects.select_related('funcionario','meta'),p,propio=not puede_validar(p)),codigo=codigo)
+    a=get_object_or_404(en_alcance(Actividad.objects.select_related('funcionario','meta'),p,propio=not puede_validar(p)),codigo=codigo)
     propio=a.funcionario_id==p.funcionario_id
     if request.method=='POST':
         try:

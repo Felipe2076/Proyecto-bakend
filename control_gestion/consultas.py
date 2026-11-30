@@ -5,12 +5,11 @@ from django.core.exceptions import ValidationError
 from django.forms import DateField
 from django.db import transaction
 from django.utils import timezone
-from core.busqueda import normalizar
 from django.urls import reverse
 
 from cuentas.models import Funcionario
 from cuentas.servicios import siguiente_codigo
-from control_gestion.models import Actividad, Compromiso, ItemFuncionario, Meta
+from control_gestion.models import Actividad, Compromiso, Meta
 
 
 FECHA_ACTIVIDAD = DateField(input_formats=("%d/%m/%y", "%d/%m/%Y", "%Y-%m-%d"))
@@ -81,11 +80,11 @@ def atenciones_para_tubo(request, perfil, delegacion="", estado="", q=""):
     """Atenciones visibles para el usuario (permiso de consulta y su delegación) con los filtros del Tubo."""
     if not request.user.has_perm("requerimientos.view_atencion") or estado in ("INGRESADO", "VENCIDO"):
         return []
-    from control_gestion.reportes import ambito
+    from cuentas.alcance import en_alcance
     from core.busqueda import buscar
     from requerimientos.models import Atencion
 
-    qs = ambito(Atencion.objects.select_related("vecino", "tipo_atencion", "sub_atencion", "delegacion", "usuario",
+    qs = en_alcance(Atencion.objects.select_related("vecino", "tipo_atencion", "sub_atencion", "delegacion", "usuario",
                                                 "usuario__funcionario"), perfil)
     if delegacion:
         qs = qs.filter(delegacion__nombre=delegacion)

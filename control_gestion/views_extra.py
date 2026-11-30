@@ -38,7 +38,7 @@ def agenda_view(request):
     bloqueo = requerir_modulo(request, "agenda")
     if bloqueo:
         return bloqueo
-    from control_gestion.reportes import ambito, perfil_acceso
+    from cuentas.alcance import en_alcance, perfil_acceso
     perfil, error = perfil_acceso(request, 'agenda')
     if error is not None:
         return error
@@ -60,7 +60,7 @@ def agenda_view(request):
     eventos = []
     from core.busqueda import buscar
     q = request.GET.get('q', '').strip()
-    eventos_agenda = ambito(EventoAgenda.objects.select_related('delegacion', 'responsable', 'organizacion'), perfil)
+    eventos_agenda = en_alcance(EventoAgenda.objects.select_related('delegacion', 'responsable', 'organizacion'), perfil)
     eventos_agenda = buscar(eventos_agenda.filter(fecha__year=anio, fecha__month=mes), q,
                             ['codigo', 'titulo', 'tipo', 'lugar', 'responsable__nombre', 'delegacion__nombre', 'organizacion__nombre'])
     for item in eventos_agenda:
@@ -81,7 +81,7 @@ def agenda_view(request):
                 "clase": "text-bg-success" if organizacion else "text-bg-primary",
             }
         )
-    compromisos = ambito(queryset_compromisos(), perfil).filter(fecha_compromiso__year=anio, fecha_compromiso__month=mes)
+    compromisos = en_alcance(queryset_compromisos(), perfil).filter(fecha_compromiso__year=anio, fecha_compromiso__month=mes)
     compromisos = buscar(compromisos, q, ['codigo', 'descripcion', 'funcionario__nombre', 'delegacion__nombre'])
     for item in compromisos:
         eventos.append(
@@ -99,7 +99,7 @@ def agenda_view(request):
                 "clase": "text-bg-warning",
             }
         )
-    actividades = ambito(queryset_actividades(), perfil).filter(fecha_actividad__year=anio, fecha_actividad__month=mes)
+    actividades = en_alcance(queryset_actividades(), perfil).filter(fecha_actividad__year=anio, fecha_actividad__month=mes)
     actividades = buscar(actividades, q, ['codigo', 'servicio', 'funcionario__nombre', 'delegacion__nombre'])
     for item in actividades:
         eventos.append(
@@ -186,12 +186,12 @@ def actividades_diarias_view(request):
     bloqueo = requerir_modulo(request, "actividades")
     if bloqueo:
         return bloqueo
-    from control_gestion.reportes import perfil_acceso,ambito
+    from cuentas.alcance import en_alcance, perfil_acceso
     from core.busqueda import buscar
     perfil,error=perfil_acceso(request,'actividades')
     if error is not None: return error
     from control_gestion.evidencias import puede_validar
-    funcionarios_qs=ambito(queryset_funcionarios(),perfil)
+    funcionarios_qs=en_alcance(queryset_funcionarios(),perfil)
     if not puede_validar(perfil):
         # Solo jefaturas con revisión registran a nombre de su equipo; el resto, lo propio.
         funcionarios_qs = funcionarios_qs.filter(pk=perfil.funcionario_id) if perfil.funcionario_id else funcionarios_qs.none()
@@ -226,7 +226,7 @@ def actividades_diarias_view(request):
                 return redirect("actividades_diarias")
 
     from control_gestion.trimestres import opciones_trimestres, seleccionar_trimestre
-    actividades_qs = ambito(queryset_actividades(), perfil)
+    actividades_qs = en_alcance(queryset_actividades(), perfil)
     if not puede_validar(perfil) and perfil.rol.codigo != "jefatura":
         # Igual que la app: cada funcionario ve lo suyo; jefatura, delegado y administración ven al equipo.
         actividades_qs = actividades_qs.filter(funcionario_id=perfil.funcionario_id) if perfil.funcionario_id else actividades_qs.none()
@@ -272,11 +272,11 @@ def actividades_diarias_view(request):
 
 @require_safe
 def compromiso_detalle_view(request, id_compromiso):
-    from control_gestion.reportes import ambito, perfil_acceso
+    from cuentas.alcance import en_alcance, perfil_acceso
     perfil, error = perfil_acceso(request, 'compromisos')
     if error is not None:
         return error
-    compromiso = get_object_or_404(ambito(queryset_compromisos(), perfil), codigo=id_compromiso)
+    compromiso = get_object_or_404(en_alcance(queryset_compromisos(), perfil), codigo=id_compromiso)
     desde_tubo = request.GET.get('vista') == 'tarjetas'
     volver = reverse('tubo_cartas' if desde_tubo else 'tubo_trabajo')
     filtros = request.GET.copy()
@@ -295,12 +295,12 @@ def evidencia_compromiso_view(request, pk):
     """Archivo de evidencia de un compromiso, con el mismo alcance por delegación que la ficha."""
     from django.http import Http404
     from control_gestion.models import EvidenciaCompromiso
-    from control_gestion.reportes import ambito, perfil_acceso
+    from cuentas.alcance import en_alcance, perfil_acceso
     perfil, error = perfil_acceso(request, 'compromisos')
     if error is not None:
         return error
     e = EvidenciaCompromiso.objects.select_related('compromiso').filter(pk=pk).first()
-    if e is None or not ambito(Compromiso.objects.filter(pk=e.compromiso_id), perfil).exists():
+    if e is None or not en_alcance(Compromiso.objects.filter(pk=e.compromiso_id), perfil).exists():
         raise Http404('Sin evidencia')
     from control_gestion.evidencias import servir_archivo
     return servir_archivo(e.archivo)
@@ -310,14 +310,14 @@ def compromiso_form_view(request, id_compromiso=None):
     bloqueo = requerir_modulo(request, "compromisos")
     if bloqueo:
         return bloqueo
-    from control_gestion.reportes import perfil_acceso, ambito
+    from cuentas.alcance import en_alcance, perfil_acceso
     perfil, error = perfil_acceso(request, 'compromisos')
     if error is not None: return error
-    disponibles = ambito(Funcionario.objects.select_related('delegacion'), perfil)
+    disponibles = en_alcance(Funcionario.objects.select_related('delegacion'), perfil)
     actual = None
     if id_compromiso:
         actual = get_object_or_404(
-            ambito(Compromiso.objects.select_related("vecino", "funcionario", "delegacion"), perfil),
+            en_alcance(Compromiso.objects.select_related("vecino", "funcionario", "delegacion"), perfil),
             codigo=id_compromiso,
         )
     errores = {}
@@ -422,11 +422,11 @@ def compromiso_eliminar_view(request, id_compromiso):
     bloqueo = requerir_modulo(request, "compromisos")
     if bloqueo:
         return bloqueo
-    from control_gestion.reportes import perfil_acceso, ambito
+    from cuentas.alcance import en_alcance, perfil_acceso
     perfil,error=perfil_acceso(request,'compromisos')
     if error is not None:return error
     actual = get_object_or_404(
-        ambito(Compromiso.objects.select_related("vecino", "funcionario", "delegacion"),perfil),
+        en_alcance(Compromiso.objects.select_related("vecino", "funcionario", "delegacion"),perfil),
         codigo=id_compromiso,
     )
     if request.method == "POST":

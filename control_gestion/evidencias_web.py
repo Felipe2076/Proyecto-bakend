@@ -10,7 +10,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
 from control_gestion.evidencias import formato, servir_archivo, tipo_evidencia, validar_archivo
-from control_gestion.kanban import perfil_actual, tickets_visibles
+from cuentas.alcance import perfil_actual
+from requerimientos.consultas import tickets_visibles
 from control_gestion.models import Compromiso, EvidenciaCompromiso
 from cuentas.auth import puede_ver
 from requerimientos.models import EvidenciaRequerimiento
@@ -26,8 +27,8 @@ TIPOS = {
 def _registro(perfil, tipo, codigo):
     """Compromiso o ticket dentro del alcance del perfil, o None."""
     if tipo == "compromiso":
-        from control_gestion.reportes import ambito
-        return ambito(Compromiso.objects.all(), perfil).filter(codigo=codigo).first()
+        from cuentas.alcance import en_alcance
+        return en_alcance(Compromiso.objects.all(), perfil).filter(codigo=codigo).first()
     return tickets_visibles(perfil).filter(codigo=codigo).first()
 
 

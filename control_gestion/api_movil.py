@@ -12,13 +12,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.utils.crypto import salted_hmac
-from cuentas.models import Usuario,EstadoRegistro
-from cuentas.servicios import autenticar,sesion_desde_usuario
+from cuentas.models import EstadoRegistro
+from cuentas.servicios import autenticar
 from cuentas.auth import puede_ver
 from control_gestion.models import Actividad,Compromiso,ItemFuncionario,SesionMovil,IntentosMovil,EnvioMovil,CambioCompromiso
 from control_gestion.consultas import registrar_actividad_desde_formulario
 from control_gestion.evidencias import puede_validar
-from control_gestion.revision import alcance,revisar,corregir,ErrorRevision
+from control_gestion.revision import revisar, corregir, ErrorRevision
+from cuentas.alcance import en_alcance
 from core.busqueda import buscar
 from core.seguridad import ip_cliente
 
@@ -143,7 +144,7 @@ def panel(request):
     p=request.perfil_movil;personal=construir_panel_personal(p)
     items=ItemFuncionario.objects.filter(funcionario_id=p.funcionario_id).select_related('meta')
     return respuesta({'perfil':perfil_json(p),'semaforo':personal['semaforo'],'metas':[{'codigo':i.meta.codigo,'nombre':i.meta.nombre,'meta':i.meta_trimestre,'avance':i.avance_actual,'ponderador':i.ponderador,'cumplimiento':i.porcentaje_avance} for i in items],
-        'compromisos':Compromiso.objects.filter(funcionario_id=p.funcionario_id).count(),'pendientes_revision':alcance(Actividad.objects.filter(estado_revision='PENDIENTE'),p).exclude(funcionario_id=p.funcionario_id).count() if puede_validar(p) else 0})
+        'compromisos':Compromiso.objects.filter(funcionario_id=p.funcionario_id).count(),'pendientes_revision':en_alcance(Actividad.objects.filter(estado_revision='PENDIENTE'),p).exclude(funcionario_id=p.funcionario_id).count() if puede_validar(p) else 0})
 
 def actividad_json(a):
     return {'codigo':a.codigo,'fecha':a.fecha_actividad,'servicio':a.servicio,'contacto':a.contacto,'meta':a.meta.nombre,'meta_codigo':a.meta.codigo,'funcionario':a.funcionario.nombre_mostrado,'funcionario_codigo':a.funcionario.codigo,
@@ -164,7 +165,7 @@ def actividades(request):
     if request.method=='GET':
         equipo=request.GET.get('equipo')=='1'
         if equipo and not puede_validar(p):raise ErrorRevision('Sin permiso de revisión.',403)
-        qs=alcance(Actividad.objects.select_related('funcionario','meta').prefetch_related('revisiones__autor'),p,propio=not equipo)
+        qs=en_alcance(Actividad.objects.select_related('funcionario','meta').prefetch_related('revisiones__autor'),p,propio=not equipo)
         if request.GET.get('estado'):qs=qs.filter(estado_revision=request.GET['estado'])
         qs=buscar(qs,request.GET.get('q',''),['codigo','servicio','contacto','funcionario__nombre','funcionario__rut'])
         return paginado(request,qs,actividad_json)
@@ -201,7 +202,7 @@ def detalle_actividad(request,codigo):
         except (ValueError,TypeError):raise ErrorRevision('Versión inválida.')
         a=corregir(p,codigo,d,request.FILES,version)
     else:
-        a=alcance(Actividad.objects.select_related('meta','funcionario'),p,propio=not puede_validar(p)).filter(codigo=codigo).first()
+        a=en_alcance(Actividad.objects.select_related('meta','funcionario'),p,propio=not puede_validar(p)).filter(codigo=codigo).first()
         if not a:raise ErrorRevision('Actividad no encontrada.',404)
     return respuesta(actividad_json(a))
 
@@ -214,7 +215,7 @@ def revision(request,codigo):
 
 @api(['GET'])
 def evidencia(request,codigo):
-    p=request.perfil_movil;a=alcance(Actividad.objects.all(),p,propio=not puede_validar(p)).filter(codigo=codigo).first()
+    p=request.perfil_movil;a=en_alcance(Actividad.objects.all(),p,propio=not puede_validar(p)).filter(codigo=codigo).first()
     if not a or not a.evidencia_archivo:raise ErrorRevision('Archivo no encontrado.',404)
     try:f=a.evidencia_archivo.open('rb')
     except FileNotFoundError:raise ErrorRevision('El archivo original no está disponible.',404)
@@ -228,7 +229,7 @@ def compromiso_json(c):
 def compromisos(request):
     p=request.perfil_movil;equipo=request.GET.get('equipo')=='1'
     if equipo and not puede_validar(p):raise ErrorRevision('Sin permiso de consulta de equipo.',403)
-    qs=alcance(Compromiso.objects.select_related('vecino','funcionario'),p,propio=not equipo)
+    qs=en_alcance(Compromiso.objects.select_related('vecino','funcionario'),p,propio=not equipo)
     qs=buscar(qs,request.GET.get('q',''),['codigo','descripcion','vecino__nombre','funcionario__nombre'])
     if request.GET.get('estado'):qs=qs.filter(estado=request.GET['estado'])
     return paginado(request,qs,compromiso_json)
@@ -238,7 +239,7 @@ def cambiar_compromiso(request,codigo):
     p=request.perfil_movil;d=datos(request);nuevo=d.get('estado');anterior=d.get('estado_anterior');obs=str(d.get('observaciones','')).strip()
     if nuevo not in Compromiso.Estado.values or len(obs)>5000:raise ErrorRevision('Estado u observaciones inválidos.')
     with transaction.atomic():
-        c=alcance(Compromiso.objects.select_for_update(),p,propio=not puede_validar(p)).filter(codigo=codigo).first()
+        c=en_alcance(Compromiso.objects.select_for_update(),p,propio=not puede_validar(p)).filter(codigo=codigo).first()
         if not c:raise ErrorRevision('Compromiso no encontrado.',404)
         # Comparar estado y texto para impedir sobrescritura de otra edición.
         if c.estado!=anterior or c.observaciones!=str(d.get('observaciones_anteriores','')):raise ErrorRevision('El compromiso cambió. Actualice y revise sus datos.',409)

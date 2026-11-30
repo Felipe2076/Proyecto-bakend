@@ -79,14 +79,14 @@ def validar_archivo(archivo):
 @never_cache
 @require_safe
 def ver_evidencia(request, codigo):
-    from control_gestion.reportes import perfil_acceso, ambito
+    from cuentas.alcance import en_alcance, perfil_acceso
     if request.user.is_authenticated and request.user.is_staff and request.user.has_perm('control_gestion.view_actividad'):
         qs = Actividad.objects.all()
     else:
         perfil, error = perfil_acceso(request, 'actividades')
         if error is not None:
             return error
-        qs = ambito(Actividad.objects.all(), perfil)
+        qs = en_alcance(Actividad.objects.all(), perfil)
     actividad = get_object_or_404(qs, codigo=codigo)
     if not actividad.evidencia_archivo:
         raise Http404("Esta actividad no tiene un archivo adjunto.")
@@ -120,11 +120,11 @@ from django.utils import timezone
 @require_POST
 @transaction.atomic
 def validar_felicitacion(request, codigo):
-    from control_gestion.reportes import perfil_acceso, ambito
+    from cuentas.alcance import en_alcance, perfil_acceso
     perfil,error=perfil_acceso(request,'actividades')
     if error is not None:return error
     if not puede_validar(perfil):return HttpResponseForbidden('La validación corresponde al delegado o al administrador autorizado.')
-    actividad=get_object_or_404(ambito(Actividad.objects.select_for_update(),perfil),codigo=codigo)
+    actividad=get_object_or_404(en_alcance(Actividad.objects.select_for_update(),perfil),codigo=codigo)
     if actividad.estado_revision!='HISTORICA':
         return redirect('actividad_revision',codigo=codigo)
     if actividad.tipo_registro != 'FELICITACION' or not actividad.evidencia_archivo:

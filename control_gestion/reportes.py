@@ -1,10 +1,7 @@
 """Datos comunes del tubo y exportación del trabajo ya registrado."""
-from django.http import HttpResponseForbidden
-from django.shortcuts import redirect
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from control_gestion.kanban import perfil_actual
-from cuentas.auth import puede_ver
+from cuentas.alcance import en_alcance, perfil_acceso, perfil_actual
 from cuentas.models import Usuario
 from cuentas.servicios import obtener_parametros
 from core.busqueda import buscar
@@ -12,25 +9,8 @@ from core.excel import descargar
 from control_gestion.consultas import queryset_compromisos,queryset_actividades
 from control_gestion.models import ItemFuncionario
 
-def perfil_acceso(request,modulo):
-    perfil=perfil_actual(request)
-    if perfil is None: return None,redirect('login')
-    if not puede_ver(perfil,modulo):
-        texto='Su perfil no tiene acceso a este módulo.'
-        if 'application/json' in request.headers.get('Accept',''):
-            from django.http import JsonResponse
-            return None,JsonResponse({'error':texto},status=403)
-        from django.contrib import messages
-        messages.error(request,texto)
-        return None,redirect('inicio')
-    return perfil,None
-
-def ambito(qs,perfil):
-    if perfil.rol.codigo=='superusuario': return qs
-    return qs.filter(delegacion_id=perfil.delegacion_id) if perfil.delegacion_id else qs.none()
-
 def tubo_filtrado(request,perfil,filtrar=True):
-    qs=ambito(queryset_compromisos(),perfil)
+    qs=en_alcance(queryset_compromisos(),perfil)
     if not filtrar: return qs
     if request.GET.get('delegacion'): qs=qs.filter(delegacion__nombre=request.GET['delegacion'])
     estado = request.GET.get('estado', '').strip().upper()
@@ -109,7 +89,7 @@ def exportar_tubo(request):
     if es_propio and perfil.funcionario_id:
         responsables={perfil.funcionario_id}
         delegaciones={perfil.delegacion_id} if perfil.delegacion_id else set()
-    actividades=ambito(queryset_actividades(),perfil).filter(funcionario_id__in=responsables,delegacion_id__in=delegaciones)
+    actividades=en_alcance(queryset_actividades(),perfil).filter(funcionario_id__in=responsables,delegacion_id__in=delegaciones)
     actividades_rows=[[a.codigo,a.fecha_actividad,a.funcionario.codigo,a.funcionario.nombre_mostrado,
         a.delegacion.nombre,a.meta.codigo,a.meta.nombre,a.servicio,a.contacto,a.codigo_verificador,
         a.imagen_verificadora,a.punto_validado] for a in actividades]

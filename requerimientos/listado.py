@@ -4,13 +4,13 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from xml.sax.saxutils import escape
 import re
 
-from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from control_gestion.kanban import perfil_actual, tickets_visibles
+from cuentas.alcance import perfil_actual
+from requerimientos.consultas import tickets_visibles
 from cuentas.auth import puede_ver
 from cuentas.servicios import nombres_delegaciones
 

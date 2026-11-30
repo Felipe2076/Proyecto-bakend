@@ -7,9 +7,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from cuentas.auth import puede_ver
-from cuentas.models import EstadoRegistro, Usuario
-from requerimientos.consultas import queryset_requerimientos, ticket_a_dict
+from requerimientos.consultas import ticket_a_dict
 from requerimientos.models import Requerimiento
+from cuentas.alcance import perfil_actual
+from requerimientos.consultas import tickets_visibles
 
 COLUMNAS = (
     (Requerimiento.Estado.PENDIENTE, "Pendientes", "warning"),
@@ -17,22 +18,6 @@ COLUMNAS = (
     (Requerimiento.Estado.CUELLO_BOTELLA, "Cuello de botella", "danger"),
     (Requerimiento.Estado.RESUELTO, "Resueltos", "success"),
 )
-
-
-def perfil_actual(request):
-    # El perfil vigente impide conservar permisos revocados en una sesión antigua.
-    if not request.user.is_authenticated:
-        return None
-    return Usuario.objects.select_related("rol", "delegacion").filter(
-        user=request.user, estado=EstadoRegistro.ACTIVO, user__is_active=True,
-    ).first()
-
-
-def tickets_visibles(perfil):
-    qs = queryset_requerimientos()
-    if perfil.rol.codigo != "superusuario":
-        return qs.filter(delegacion_id=perfil.delegacion_id) if perfil.delegacion_id else qs.none()
-    return qs
 
 
 @never_cache

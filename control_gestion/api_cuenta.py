@@ -9,7 +9,6 @@ Recuperación en dos pasos (igual que la web):
 """
 import re
 from datetime import timedelta
-from pathlib import PurePosixPath
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -207,11 +206,11 @@ def subir_evidencia(request, codigo):
 
 @api(['GET'], modulo='compromisos')
 def ver_evidencia_compromiso(request, pk):
-    from control_gestion.reportes import ambito
+    from cuentas.alcance import en_alcance
     p = request.perfil_movil
     e = EvidenciaCompromiso.objects.select_related('compromiso').filter(pk=pk).first()
     visible = e is not None and (e.compromiso.funcionario_id == p.funcionario_id
-                                 or ambito(Compromiso.objects.filter(pk=e.compromiso_id), p).exists())
+                                 or en_alcance(Compromiso.objects.filter(pk=e.compromiso_id), p).exists())
     if not visible:
         return respuesta({'error': 'Sin acceso a esa evidencia.'}, 404)
     r = servir_archivo(e.archivo)

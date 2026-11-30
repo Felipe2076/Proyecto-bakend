@@ -16,9 +16,11 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from control_gestion.buscador import _en_alcance, _fuentes, _resultados
+from control_gestion.buscador import _fuentes, _resultados
+from cuentas.alcance import en_alcance
 from control_gestion.consultas import queryset_compromisos
-from control_gestion.kanban import perfil_actual, tickets_visibles
+from cuentas.alcance import perfil_actual
+from requerimientos.consultas import tickets_visibles
 from core.busqueda import normalizar
 from core.seguridad import LimiteExcedido, clave_limite, consumir
 from cuentas.auth import puede_ver
@@ -125,7 +127,7 @@ def _cifras(perfil):
     hoy = timezone.localdate()
     lineas = []
     if puede_ver(perfil, "compromisos"):
-        comp = _en_alcance(queryset_compromisos(), perfil).exclude(estado="REALIZADO")
+        comp = en_alcance(queryset_compromisos(), perfil).exclude(estado="REALIZADO")
         vencidos = comp.filter(fecha_compromiso__lt=hoy).count()
         lineas.append(f"- **{vencidos}** compromisos vencidos y **{comp.count()}** sin realizar · "
                       f"{_enlace('ver vencidos', 'tubo_trabajo', '?estado=VENCIDO')}")

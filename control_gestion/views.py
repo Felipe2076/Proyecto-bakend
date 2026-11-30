@@ -166,8 +166,8 @@ def _funcionarios_enriquecidos(periodo, compromisos=None):
 
 
 def dashboard_cuellos_botella_view(request):
-    from control_gestion.kanban import tickets_visibles
-    from control_gestion.reportes import perfil_acceso
+    from requerimientos.consultas import tickets_visibles
+    from cuentas.alcance import perfil_acceso
 
     perfil, error = perfil_acceso(request, "control_gestion")
     if error is not None:
@@ -255,8 +255,8 @@ def _indicadores_area(tickets, sla_amarillo, hoy):
 
 
 def areas_soporte_view(request):
-    from control_gestion.kanban import tickets_visibles
-    from control_gestion.reportes import perfil_acceso
+    from requerimientos.consultas import tickets_visibles
+    from cuentas.alcance import perfil_acceso
 
     perfil, error = perfil_acceso(request, "control_gestion")
     if error is not None:
@@ -346,7 +346,8 @@ def _sin_pagina(get):
 
 
 def tubo_trabajo_view(request, vista="tabla"):
-    from control_gestion.reportes import perfil_acceso,tubo_filtrado
+    from control_gestion.reportes import tubo_filtrado
+    from cuentas.alcance import perfil_acceso
     perfil,error=perfil_acceso(request,'compromisos')
     if error is not None: return error
     desde_tubo = vista == 'tarjetas'
@@ -485,8 +486,7 @@ def detalle_funcionario_view(request, id_funcionario):
     periodo = cargar_periodo_medicion()
     valores_form, errores_form = {}, {}
     if request.method == "POST":
-        from control_gestion.reportes import perfil_acceso
-        from django.http import HttpResponseForbidden
+        from cuentas.alcance import perfil_acceso
         perfil,error=perfil_acceso(request,'actividades')
         if error is not None:return error
         from cuentas.models import Funcionario as _Funcionario
@@ -532,7 +532,7 @@ def detalle_funcionario_view(request, id_funcionario):
     for actividad in actividades:
         clave = actividad.get("contacto") or "Sin contacto"
         atenciones_por_contacto[clave] = atenciones_por_contacto.get(clave, 0) + 1
-    from control_gestion.reportes import perfil_actual
+    from cuentas.alcance import perfil_actual
     contexto = {
         "periodo": periodo,
         "funcionario": funcionario,
