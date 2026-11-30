@@ -93,21 +93,22 @@ def ver_evidencia(request, codigo):
     return servir_archivo(actividad.evidencia_archivo)
 
 
-def puede_validar(perfil):
-    """Revisa evidencias: administrador, superusuario o quien tiene el cargo de delegado/a.
-
-    Se compara la palabra completa («delegado», «delegada»), no un trozo del texto:
-    «subdelegado» o «asistente de delegación» ya no obtienen permiso de revisión.
-    """
+def es_cargo_delegado(cargo):
+    """Palabra completa «delegado/a»: «subdelegado» o «asistente de delegación» no cuentan."""
     import re
 
     from core.busqueda import normalizar
+    return bool(re.search(r'(^|[^a-z])delegad[oa]s?([^a-z]|$)', normalizar(cargo or '')))
+
+
+def puede_validar(perfil):
+    """Revisa evidencias: administrador, superusuario o quien tiene el cargo de delegado/a."""
     if perfil.rol.codigo in ('administrador', 'superusuario'):
         return True
     cargos = [perfil.cargo.nombre if perfil.cargo_id else '']
     if perfil.funcionario_id and perfil.funcionario.cargo_id:
         cargos.append(perfil.funcionario.cargo.nombre)
-    return any(re.search(r'(^|[^a-z])delegad[oa]s?([^a-z]|$)', normalizar(c)) for c in cargos)
+    return any(es_cargo_delegado(c) for c in cargos)
 
 from django.views.decorators.http import require_POST
 from django.db import transaction

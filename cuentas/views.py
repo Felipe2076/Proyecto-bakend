@@ -10,7 +10,7 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import PasswordResetConfirmView
 from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_encode
 from django.shortcuts import redirect, render
 from django.db import DatabaseError, transaction
 from django.core.exceptions import ValidationError
@@ -18,7 +18,7 @@ from smtplib import SMTPException
 
 import logging
 
-from core.seguridad import LimiteExcedido, clave_limite, consumir, ip_cliente, liberar
+from core.seguridad import LimiteExcedido, clave_cuenta, clave_limite, claves_login, consumir, ip_cliente, liberar
 from core.validaciones import (
     MENSAJE_NOMBRE, MENSAJE_RUT, formatear_rut, motivo_rut_invalido, rut_canonico, rut_normalizado_valido,
     validar_nombre,
@@ -28,6 +28,7 @@ from cuentas.forms import NuevaContrasenaForm, RestablecerEnlaceForm
 from cuentas.models import Cargo, Delegacion, EstadoRegistro, Funcionario, ParametroSistema, Rol, Usuario
 from cuentas.recuperacion import emitir_codigo, enviar_codigo, verificar_codigo
 from cuentas.servicios import (
+    anular_tokens_api,
     autenticar,
     errores_clave,
     nombres_delegaciones,
@@ -43,14 +44,6 @@ log_seguridad = logging.getLogger("siged.seguridad")
 MENSAJE_LIMITE = "Demasiados intentos. Espere 15 minutos antes de volver a intentar."
 
 
-def _claves_login(request, rut):
-    cuenta = rut_normalizado_valido(rut) or "".join(c for c in rut.upper() if c.isalnum())
-    return {
-        clave_limite("login-ip", ip_cliente(request)): settings.SIGED_LIMITE_LOGIN_IP,
-        clave_limite("login-cuenta", cuenta): settings.SIGED_LIMITE_LOGIN_CUENTA,
-    }
-
-
 ROLES_DISPONIBLES = [
     ("superusuario", "Superusuario"),
     ("administrador", "Administrador de delegación"),
@@ -61,7 +54,8 @@ ROLES_DISPONIBLES = [
 
 
 def _next_seguro(valor):
-    if valor and valor.startswith("/") and not valor.startswith("//"):
+    # Solo rutas internas: rechaza «//sitio», «/\sitio» y esquemas (redirección abierta).
+    if valor and valor.startswith("/") and url_has_allowed_host_and_scheme(valor, allowed_hosts=set()):
         return valor
     return "/"
 
@@ -102,7 +96,7 @@ def login_view(request):
             errores["rut"] = "Ingrese el RUT."
         if not password:
             errores["password"] = "Ingrese la contraseña."
-        claves = _claves_login(request, rut) if not errores else {}
+        claves = claves_login(request, rut) if not errores else {}
         if claves:
             try:
                 consumir(claves)
@@ -118,14 +112,14 @@ def login_view(request):
                 pendiente = Usuario.objects.select_related('user').filter(username=normal, estado=EstadoRegistro.ACTIVO, user__is_active=True).first() if normal else None
                 if pendiente and pendiente.user_id and not pendiente.user.has_usable_password() and re.fullmatch(r'\d{6}',password):
                     if verificar_codigo(pendiente,password) == 'ok':
-                        liberar(*claves)
+                        liberar(clave_cuenta(request, rut))
                         _sesion_recuperacion(request,pendiente,verificado=True)
                         messages.info(request,'Primer ingreso: debe definir su contraseña personal para activar el acceso.')
                         return redirect('nueva_contrasena')
                 errores["password"] = "RUT o clave incorrectos."
                 messages.error(request, "RUT o clave incorrectos.")
             else:
-                liberar(*claves)
+                liberar(clave_cuenta(request, rut))
                 auth_login(request, encontrado.user)
                 request.session["usuario"] = sesion_desde_usuario(encontrado)
                 request.session["notificaciones_leidas"] = []
@@ -326,6 +320,7 @@ def nueva_contrasena_view(request):
             return redirect("recuperar_contrasena")
         usuario.user.set_password(form.cleaned_data["password"])
         usuario.user.save(update_fields=["password"])
+        anular_tokens_api(usuario.user)
         request.session.pop("recuperacion", None)
         messages.success(request, "Su contraseña fue actualizada. Ya puede ingresar.")
         return redirect("login")
@@ -714,6 +709,7 @@ class RestablecerEnlaceView(PasswordResetConfirmView):
             from cuentas.models import CodigoUnUso
             from django.utils import timezone
             CodigoUnUso.objects.filter(usuario__user=self.user,usado_en__isnull=True,anulado_en__isnull=True).update(anulado_en=timezone.now())
+            anular_tokens_api(self.user)
         self.request.session.pop('recuperacion',None)
         messages.success(self.request,'Su contraseña fue actualizada. Ya puede ingresar con su nueva contraseña.')
         return response

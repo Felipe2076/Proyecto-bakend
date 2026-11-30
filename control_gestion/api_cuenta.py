@@ -16,18 +16,18 @@ from django.contrib.auth.password_validation import validate_password
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import FileResponse
 from django.utils import timezone
 
 from control_gestion.api_movil import api, datos, respuesta
-from control_gestion.evidencias import validar_archivo
+from control_gestion.evidencias import servir_archivo, tipo_evidencia, validar_archivo
 from control_gestion.models import Actividad, Compromiso, EvidenciaCompromiso
 from control_gestion.revision import ErrorRevision
 from cuentas.models import EstadoRegistro, Usuario
 from cuentas.recuperacion import emitir_codigo, enviar_codigo, verificar_codigo
-from cuentas.servicios import errores_clave
+from cuentas.servicios import anular_tokens_api, errores_clave
 
 SAL_PERMISO = 'siged-recuperar-movil'
+LIMITE_VERIFICAR = 10  # códigos probados por correo cada 15 minutos
 ESTADOS_APP = ('INGRESADO', 'PENDIENTE', 'EN PROCESO', 'REALIZADO', 'VENCIDO')
 MENSAJE_ENVIO = ('Si el correo corresponde a una cuenta activa, enviamos un código de 6 dígitos. '
                  'Vence en 10 minutos y sirve una sola vez.')
@@ -78,6 +78,13 @@ def verificar(request):
     codigo = str(d.get('codigo', '')).strip()
     if not re.fullmatch(r'\d{6}', codigo):
         return respuesta({'error': 'Ingrese los 6 dígitos del código.', 'campos': {'codigo': ['Seis dígitos.']}}, 422)
+    # Cuota propia por correo e IP: pedir un código nuevo no la reinicia, así no se pueden adivinar los 6 dígitos.
+    from core.seguridad import LimiteExcedido, clave_limite, consumir, ip_cliente
+    try:
+        consumir({clave_limite('verificar-ip', ip_cliente(request)): LIMITE_VERIFICAR * 3,
+                  clave_limite('verificar-correo', correo.lower()): LIMITE_VERIFICAR})
+    except LimiteExcedido:
+        raise ErrorRevision('Demasiados intentos. Espere unos minutos antes de volver a intentar.', 429)
     usuario = _cuenta(correo)
     resultado = verificar_codigo(usuario, codigo) if usuario else 'invalido'
     mensajes = {'agotado': 'Demasiados intentos. Solicite un código nuevo.',
@@ -112,6 +119,7 @@ def nueva_clave(request):
         return respuesta({'error': 'La contraseña no cumple los requisitos.', 'campos': {'password': errores}}, 422)
     usuario.user.set_password(password)
     usuario.user.save(update_fields=['password'])
+    anular_tokens_api(usuario.user)
     return respuesta({'ok': True, 'mensaje': 'Contraseña actualizada. Ya puede ingresar con su RUT.'})
 
 
@@ -124,7 +132,7 @@ def _estado_app(c, hoy):
 
 def _evidencia_json(e):
     fecha = timezone.localtime(e.fecha).strftime('%d/%m/%Y %H:%M')
-    nombre = e.descripcion or f"{'Documento' if e.tipo == 'DOCUMENTO' else 'Foto'} del {fecha}"
+    nombre = e.descripcion or f"{ {'DOCUMENTO': 'Documento', 'PLANILLA': 'Planilla'}.get(e.tipo, 'Foto')} del {fecha}"
     return {'id': e.pk, 'tipo': e.tipo, 'nombre': nombre,
             'fecha': e.fecha.isoformat(), 'url': f'/api/v1/evidencias/{e.pk}/'}
 
@@ -187,7 +195,7 @@ def subir_evidencia(request, codigo):
         return respuesta({'error': str(motivo), 'campos': {'archivo': [str(motivo)]}}, 422)
     if compromiso.evidencias.count() >= 10:
         return respuesta({'error': 'Este compromiso ya tiene 10 evidencias.'}, 422)
-    tipo = 'DOCUMENTO' if archivo.name.lower().endswith('.pdf') else 'FOTO'
+    tipo = tipo_evidencia(archivo.name)
     descripcion = ' '.join(str(request.POST.get('descripcion', '')).split())[:200]
     evidencia = EvidenciaCompromiso.objects.create(compromiso=compromiso, archivo=archivo, tipo=tipo,
                                                    descripcion=descripcion, subido_por=request.user)
@@ -203,10 +211,6 @@ def ver_evidencia_compromiso(request, pk):
                                  or ambito(Compromiso.objects.filter(pk=e.compromiso_id), p).exists())
     if not visible:
         return respuesta({'error': 'Sin acceso a esa evidencia.'}, 404)
-    pdf = e.archivo.name.lower().endswith('.pdf')
-    r = FileResponse(e.archivo.open('rb'), content_type='application/pdf' if pdf else 'image/' +
-                     ('png' if e.archivo.name.lower().endswith('.png') else 'jpeg'))
-    r['X-Content-Type-Options'] = 'nosniff'
-    r['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    r = servir_archivo(e.archivo)
     r['Cache-Control'] = 'private, no-store'
     return r

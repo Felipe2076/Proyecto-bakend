@@ -4,8 +4,7 @@ from django.db.models import F
 from django.utils import timezone
 from control_gestion.models import Actividad, ItemFuncionario, RevisionActividad
 from cuentas.models import Funcionario
-from control_gestion.evidencias import puede_validar, validar_archivo
-from core.busqueda import normalizar
+from control_gestion.evidencias import es_cargo_delegado, puede_validar, validar_archivo
 
 class ErrorRevision(ValueError):
     def __init__(self,mensaje,status=422):
@@ -29,8 +28,8 @@ def revisar(perfil,codigo,decision,comentario,version):
     if not comentario.strip() or len(comentario)>2000:raise ErrorRevision('Ingrese una observación de 1 a 2000 caracteres.')
     if decision=='APROBADA':
         if not a.evidencia_archivo or not a.evidencia_archivo.storage.exists(a.evidencia_archivo.name):raise ErrorRevision('Debe existir un archivo de respaldo antes de aprobar.')
-        cargo=normalizar(a.funcionario.cargo.nombre if a.funcionario.cargo_id else '')
-        suma=a.tipo_registro=='RESULTADO' and bool(a.funcionario.nombre.strip()) and 'delegado' not in cargo
+        cargo=a.funcionario.cargo.nombre if a.funcionario.cargo_id else ''
+        suma=a.tipo_registro=='RESULTADO' and bool(a.funcionario.nombre.strip()) and not es_cargo_delegado(cargo)
         item=ItemFuncionario.objects.filter(funcionario_id=a.funcionario_id,meta_id=a.meta_id)
         if suma and not item.exists():raise ErrorRevision('El funcionario no tiene este ítem asignado.')
         if suma:item.update(avance_actual=F('avance_actual')+1)

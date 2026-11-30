@@ -98,7 +98,8 @@ def login(request):
     d=datos(request);rut=str(d.get('rut',''))[:32];password=str(d.get('password',''))[:256]
     # X-Forwarded-For solo cuenta si llega desde el proxy declarado (SIGED_PROXY_CONFIABLE). Cuota por IP y cuenta normalizada.
     ip_key=salted_hmac('login-movil-ip',ip_cliente(request)).hexdigest()
-    account_key=salted_hmac('login-movil-cuenta',''.join(c for c in rut.upper() if c.isalnum())).hexdigest()
+    # Cuenta + IP: quien solo conoce el RUT no bloquea al titular en su propio teléfono.
+    account_key=salted_hmac('login-movil-cuenta',''.join(c for c in rut.upper() if c.isalnum())+'|'+ip_cliente(request)).hexdigest()
     quotas={ip_key:120,account_key:8}
     ahora=timezone.now()
     with transaction.atomic():

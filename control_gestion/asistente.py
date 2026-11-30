@@ -26,7 +26,7 @@ from cuentas.auth import puede_ver
 MAX_PREGUNTA = 300
 LIMITE_POR_USUARIO = 60  # preguntas cada 15 minutos: protege la base, no hay costo por pregunta
 
-_CODIGO = re.compile(r"\b(TK|TUB|ORG|ACT|ATN)-?\s?([A-Z0-9]+)\b", re.I)
+_CODIGO = re.compile(r"\b(TK|TUB|ORG|ACT|ATN)-?\s?(\d+)\b", re.I)  # con números: «actividad» no es ACT-IVIDAD
 _RUT = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b")
 VACIAS = set("""a al algo alguien como con cual cuales cuando de del donde dónde el en es esta este esto hay hacer hago
 la las le lo los me mi mis necesito para por puedo que quiero se ser si sobre su sus tengo un una uno unos ver y ya

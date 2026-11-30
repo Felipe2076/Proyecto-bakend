@@ -105,6 +105,16 @@ def funcionario_por_texto(texto):
     return Funcionario.objects.filter(nombre__iexact=limpio).first()
 
 
+def anular_tokens_api(user):
+    """Al cambiar la clave, los refresh token de la API v2 ya emitidos dejan de servir."""
+    from django.apps import apps
+    if not apps.is_installed("rest_framework_simplejwt.token_blacklist"):
+        return  # despliegue sin API v2: no hay tokens que anular
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+    pendientes = OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True)
+    BlacklistedToken.objects.bulk_create([BlacklistedToken(token=t) for t in pendientes], ignore_conflicts=True)
+
+
 def delegado_de(delegacion):
     """Responsable automático de una delegación: el funcionario con cargo «Delegado/a…»; si no hay,
     el administrador de esa delegación. Lo usan las actividades de organizaciones y los tickets."""

@@ -15,6 +15,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db import transaction
 from django.utils import timezone
 
 from cuentas.models import CodigoUnUso
@@ -101,7 +102,13 @@ def verificar_codigo(usuario, ingresado) -> str:
     Devuelve ``ok``, ``invalido``, ``agotado``, ``expirado`` o ``ausente``.
     Un acierto escribe ``usado_en`` de inmediato.
     """
-    fila = _vigentes(usuario).order_by("-creado_en").first()
+    with transaction.atomic():
+        # Fila bloqueada: intentos simultáneos se cuentan uno por uno y el tope de 5 se respeta.
+        fila = _vigentes(usuario).select_for_update().order_by("-creado_en").first()
+        return _comprobar(fila, ingresado)
+
+
+def _comprobar(fila, ingresado):
     if fila is None:
         return "ausente"
     ahora = timezone.now()

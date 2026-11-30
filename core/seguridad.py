@@ -66,6 +66,21 @@ def liberar(*claves):
     _modelo().objects.filter(clave__in=claves).delete()
 
 
+def clave_cuenta(request, rut):
+    """Cuota de una cuenta desde una IP: quien solo conoce el RUT no bloquea al titular en otro equipo."""
+    from core.validaciones import rut_normalizado_valido
+    cuenta = rut_normalizado_valido(rut) or "".join(c for c in str(rut).upper() if c.isalnum())
+    return clave_limite("login-cuenta", f"{cuenta}|{ip_cliente(request)}")
+
+
+def claves_login(request, rut):
+    """Cuotas del ingreso con RUT y clave (web y API v2). Un acierto libera solo ``clave_cuenta``."""
+    return {
+        clave_limite("login-ip", ip_cliente(request)): settings.SIGED_LIMITE_LOGIN_IP,
+        clave_cuenta(request, rut): settings.SIGED_LIMITE_LOGIN_CUENTA,
+    }
+
+
 class PeticionAcotadaMiddleware:
     """Rechaza cuerpos más grandes que SIGED_MAX_PETICION antes de leerlos y agrega cabeceras
     que Django no pone por defecto. El proxy (Apache) debe aplicar el mismo límite."""

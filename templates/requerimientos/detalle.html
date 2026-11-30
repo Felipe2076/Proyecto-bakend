@@ -36,8 +36,8 @@
                     {% if evidencias %}
                     <ul class="list-unstyled small mb-3">
                         {% for e in evidencias %}
-                        <li class="mb-1"><i class="bi {% if e.tipo == 'DOCUMENTO' %}bi-file-earmark-pdf text-danger{% else %}bi-image text-primary{% endif %}" aria-hidden="true"></i>
-                            <a href="{% url 'ver_evidencia_ticket' e.pk %}" target="_blank" rel="noopener" data-ver-evidencia="{% url 'ver_evidencia_ticket' e.pk %}" data-pdf="{% if e.tipo == 'DOCUMENTO' %}1{% else %}0{% endif %}" data-titulo="{{ e.descripcion|default:e.tipo }}">{{ e.descripcion|default:e.tipo }}</a>
+                        <li class="mb-1"><i class="bi {% if e.tipo == 'DOCUMENTO' %}bi-file-earmark-pdf text-danger{% elif e.tipo == 'PLANILLA' %}bi-file-earmark-excel text-success{% else %}bi-image text-primary{% endif %}" aria-hidden="true"></i>
+                            <a href="{% url 'ver_evidencia_ticket' e.pk %}" {% if e.tipo == 'PLANILLA' %}download{% else %}target="_blank" rel="noopener" data-ver-evidencia="{% url 'ver_evidencia_ticket' e.pk %}" data-pdf="{% if e.tipo == 'DOCUMENTO' %}1{% else %}0{% endif %}"{% endif %} data-titulo="{{ e.descripcion|default:e.tipo }}">{{ e.descripcion|default:e.tipo }}</a>
                             <span class="text-muted">· {{ e.fecha|date:"d/m/Y H:i" }}{% if e.subido_por %} · {{ e.subido_por.get_full_name|default:e.subido_por.username }}{% endif %}</span></li>
                         {% endfor %}
                     </ul>
