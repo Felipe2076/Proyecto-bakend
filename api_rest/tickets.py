@@ -63,7 +63,7 @@ class TicketSerializer(serializers.ModelSerializer):
 
 
 @extend_schema_view(
-    list=extend_schema(summary='Listar tickets de mi alcance'),
+    list=extend_schema(summary='Listar tickets de mi alcance (filtro opcional ?estado=Pendiente)'),
     retrieve=extend_schema(summary='Consultar un ticket por código (TK-1001)'),
     create=extend_schema(summary='Crear un ticket (código TK-#### automático; se asigna al delegado si no se indica)'),
     update=extend_schema(summary='Modificar un ticket (al pasar a Resuelto se fija la fecha de resolución)'),
@@ -79,7 +79,11 @@ class TicketViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if self.perfil is None:  # generación del esquema de Swagger
             return Requerimiento.objects.none()
-        return tickets_visibles(self.perfil)
+        tickets = tickets_visibles(self.perfil)
+        estado = self.request.query_params.get('estado')
+        if estado:
+            tickets = tickets.filter(estado=estado)
+        return tickets
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), 'perfil': self.perfil}
