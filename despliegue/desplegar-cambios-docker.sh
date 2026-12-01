@@ -87,7 +87,15 @@ paso "5/8 Construyendo la imagen NUEVA ($NUEVA) sobre la actual; el servicio act
 IMG_USAR="$NUEVA"
 # Sobre la imagen en uso (no desde el Dockerfile): conserva exactamente las dependencias actuales (incl. Pillow).
 mkdir -p "$R/ctx" && tar -xzf "$PAQUETE/nuevos.tgz" -C "$R/ctx"
-printf 'FROM %s\nCOPY --chown=0:0 . /app/\n' "$IMG_ACTUAL" > "$R/Dockerfile.cambios"
+printf 'FROM %s\n' "$IMG_ACTUAL" > "$R/Dockerfile.cambios"
+if [ -f "$PAQUETE/pip.txt" ]; then
+    # Dependencias nuevas, solo con versión exacta (paquete==versión); se instalan como root y se vuelve al usuario sin privilegios.
+    PIP="$(grep -v '^[[:space:]]*$' "$PAQUETE/pip.txt" | tr -d '\r')"
+    echo "$PIP" | grep -Evq '^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$' && { echo "  pip.txt: cada línea debe ser paquete==versión." >&2; volver; }
+    printf 'USER root\nRUN pip install --no-cache-dir %s\nUSER siged\n' "$(echo "$PIP" | tr '\n' ' ')" >> "$R/Dockerfile.cambios"
+    echo "  Dependencias nuevas: $(echo "$PIP" | tr '\n' ' ')"
+fi
+printf 'COPY --chown=0:0 . /app/\n' >> "$R/Dockerfile.cambios"
 sudo docker build -f "$R/Dockerfile.cambios" -t "$NUEVA" "$R/ctx" || volver
 dc run --rm --no-deps app python manage.py check || volver
 dc run --rm --no-deps app python manage.py makemigrations --check --dry-run || volver
@@ -101,19 +109,31 @@ if [ -f "$PAQUETE/migrar.txt" ]; then
     ESPERADO="$(sort "$PAQUETE/migrar.txt")"
     echo "$PLAN" | sed 's/^/    /'
     [ "$PLAN" = "$ESPERADO" ] || { echo "  El plan no coincide con lo esperado ($ESPERADO)." >&2; volver; }
+    # Una migración a la vez: sqlmigrate de una migración posterior inspecciona las tablas que creó la anterior.
+    # Un RunPython de una app de terceros no se ejecuta (se registra con --fake): solo vale para tablas que nacen vacías.
     : > "$R/migracion.sql"
     while IFS= read -r m; do
         [ -n "$m" ] || continue
-        dc run --rm --no-deps -T app python manage.py sqlmigrate "${m%%.*}" "${m#*.}" 2>"$R/sqlmigrate.err" >> "$R/migracion.sql" \
+        dc run --rm --no-deps -T app python manage.py sqlmigrate "${m%%.*}" "${m#*.}" 2>"$R/sqlmigrate.err" > "$R/paso.sql" \
             || { cat "$R/sqlmigrate.err" >&2; volver; }
+        cat "$R/paso.sql" >> "$R/migracion.sql"
+        grep -Eiq '^[A-Z]' "$R/paso.sql" || { echo "  $m: sin SQL"; continue; }
+        echo "  $m:"; grep -Ev '^--' "$R/paso.sql" | sed 's/^/    /'
+        if grep -Eiq '\b(DROP|DELETE|TRUNCATE|UPDATE|RENAME)\b' <(grep -Ev '^--' "$R/paso.sql"); then
+            # Solo se acepta si lo que altera, borra o renombra son tablas creadas en ESTE despliegue (nacen vacías),
+            # p. ej. la cadena de migraciones de una app nueva. Cualquier tabla existente lo detiene.
+            CREADAS="$(grep -Eio 'CREATE TABLE `[^`]+`' "$R/migracion.sql" | cut -d'`' -f2 | sort -u)"
+            TOCADAS="$(grep -Eio '(ALTER TABLE|DROP TABLE|RENAME TABLE|TRUNCATE( TABLE)?|UPDATE|DELETE FROM) `[^`]+`' "$R/paso.sql" | cut -d'`' -f2 | sort -u)"
+            AJENAS="$(comm -23 <(echo "$TOCADAS") <(echo "$CREADAS") | grep -v '^$' || true)"
+            if [ -z "$CREADAS" ] || [ -n "$AJENAS" ] || grep -Eiq '\b(DROP|DELETE|TRUNCATE|UPDATE|RENAME)\b' <(grep -Eiv '^(--|ALTER TABLE|DROP TABLE|RENAME TABLE|TRUNCATE|UPDATE|DELETE FROM) ' "$R/paso.sql"); then
+                echo "  El SQL no es solo aditivo y toca tablas existentes (${AJENAS:-sin tabla identificable}): no se ejecuta." >&2; volver
+            fi
+        fi
+        sudo docker compose --env-file .env exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"' < "$R/paso.sql" 2> >(grep -v 'Using a password' >&2) \
+            || { echo "  El SQL de $m falló. Lo ya creado es opcional y el código anterior lo ignora." >&2; volver; }
     done < "$PAQUETE/migrar.txt"
-    echo "  SQL que se ejecutará (guardado en $R/migracion.sql):"
-    sed 's/^/    /' "$R/migracion.sql"
-    if grep -Eiq '\b(DROP|DELETE|TRUNCATE|UPDATE|RENAME)\b' "$R/migracion.sql" || ! grep -Eiq '^(ALTER TABLE|CREATE )' "$R/migracion.sql"; then
-        echo "  El SQL no es solo aditivo (o está vacío): no se ejecuta." >&2; volver
-    fi
-    sudo docker compose --env-file .env exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"' < "$R/migracion.sql" 2> >(grep -v 'Using a password' >&2) \
-        || { echo "  El SQL falló. Si alcanzó a agregar la columna, es opcional y el código anterior la ignora." >&2; volver; }
+    grep -Eiq '^(ALTER TABLE|CREATE )' "$R/migracion.sql" || { echo "  Ninguna migración generó SQL." >&2; volver; }
+    echo "  SQL ejecutado (guardado en $R/migracion.sql)."
     dc run --rm --no-deps app python manage.py migrate --fake --noinput \
         || { echo "  La columna quedó creada pero no se pudo registrar la migración." >&2; volver; }
     # SQL inverso (se genera ahora, con la estructura ya creada, para que incluya el nombre real de la clave foránea).
