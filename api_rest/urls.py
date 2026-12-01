@@ -7,11 +7,14 @@ from api_rest.autenticacion import ObtenerToken
 from api_rest.compromisos import CompromisoViewSet
 from api_rest.tickets import TicketViewSet
 from api_rest.views import Yo
+from api_rest.views_mantenedores import OrganizacionViewSet, VecinoViewSet
 
 router = DefaultRouter()
 # Mantenedores y transacción se registran aquí: router.register("ruta", ViewSet, basename="...")
 router.register("compromisos", CompromisoViewSet, basename="compromisos")
 router.register("tickets", TicketViewSet, basename="tickets")
+router.register("organizaciones", OrganizacionViewSet, basename="organizaciones")
+router.register("vecinos", VecinoViewSet, basename="vecinos")
 
 urlpatterns = [
     path("token/", ObtenerToken.as_view(), name="api_token"),

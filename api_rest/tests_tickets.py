@@ -55,6 +55,15 @@ class TicketsApiTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual([t['codigo'] for t in r.json()['results']], ['TK-1001'])
 
+    def test_filtro_por_estado(self):
+        Requerimiento.objects.create(codigo='TK-1009', vecino=self.vecino, delegacion=self.centro, estado='En Proceso',
+                                     descripcion='Otro ticket ya en gestión', canal_ingreso=self.canal,
+                                     tipo_gestion=self.tipo, area=self.area)
+        codigos = lambda q: [t['codigo'] for t in self.api.get(URL + q).json()['results']]
+        self.assertEqual(codigos('?estado=Pendiente'), ['TK-1001'])
+        self.assertEqual(codigos('?estado=En Proceso'), ['TK-1009'])
+        self.assertEqual(sorted(codigos('')), ['TK-1001', 'TK-1009'])  # sin filtro, la lista completa de mi alcance
+
     def test_get_detalle_y_404_fuera_de_alcance(self):
         self.assertEqual(self.api.get(f'{URL}TK-1001/').json()['delegacion'], self.centro.nombre)
         self.assertEqual(self.api.get(f'{URL}TK-1002/').status_code, 404)
